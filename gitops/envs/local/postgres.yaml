@@ -1,0 +1,5 @@
+databases:
+  - name: idp
+    passwordSecret: pg-idp
+  - name: rwx
+    passwordSecret: pg-rwx

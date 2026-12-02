@@ -1,0 +1,5 @@
+apiVersion: v2
+name: portal-lib
+description: Shared building blocks for the portal's application charts (Deployment, Service, Ingress, NetworkPolicy, Spring config and secret files)
+type: library
+version: 0.2.0

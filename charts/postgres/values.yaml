@@ -1,0 +1,35 @@
+# Requires the CloudNativePG operator (>= 1.25, for the Database resource) to be installed in the cluster.
+clusterName: postgres
+
+instances: 1
+imageName: ghcr.io/cloudnative-pg/postgresql:17
+
+storage:
+  size: 2Gi
+  storageClass: ""   # empty: the cluster default (k3s: local-path)
+
+resources:
+  requests:
+    memory: 384Mi
+    cpu: 100m
+  limits:
+    memory: 768Mi
+
+# Extra postgresql.conf parameters.
+parameters:
+  shared_buffers: 128MB
+  max_connections: "50"
+
+networkPolicy:
+  enabled: true
+  operatorNamespace: cnpg-system
+  # Application namespaces that may connect carry this label set to "true".
+  accessLabel: portal.dev/db-access
+
+# One entry per application. The chart creates the login role and the database it owns.
+# Adding an entry never touches the existing ones; removing one keeps the data (reclaim policy "retain").
+# The password Secret must exist in this release's namespace, type kubernetes.io/basic-auth
+# (keys "username" and "password"), and is created outside of this chart (sealed secret in production).
+#   - name: idp                 # database and role name
+#     passwordSecret: pg-idp
+databases: []

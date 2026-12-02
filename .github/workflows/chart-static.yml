@@ -1,0 +1,61 @@
+name: chart-static
+
+# Reusable: lint, render and validate an app chart against the Kubernetes schemas, and refuse objects the
+# platform owns. Call it from an app repo:
+#
+#   jobs:
+#     static:
+#       uses: <owner>/<infrastructure-repo>/.github/workflows/chart-static.yml@main
+#       with:
+#         chart: deploy/chart
+#         values: deploy/chart/ci/values-ci.yaml
+#         extra-check: deploy/ci/chart-checks.sh    # optional: app-specific checks, called with <chart> <values>
+on:
+  workflow_call:
+    inputs:
+      chart:
+        type: string
+        required: true
+        description: chart directory in the caller's repo
+      values:
+        type: string
+        required: true
+        description: values file with dummy values for the static checks (no credentials)
+      extra-check:
+        type: string
+        default: ''
+        description: script run last with the chart directory and the values file as arguments
+      kubernetes-version:
+        type: string
+        default: '1.34.0'
+      forbidden-kinds:
+        type: string
+        default: 'StatefulSet|CronJob|PersistentVolumeClaim|Secret'
+        description: egrep alternation of kinds the chart must not render (the platform owns them)
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: azure/setup-helm@v5
+        with:
+          version: v4.3.2
+      - name: Dependencies
+        run: helm dependency build "${{ inputs.chart }}"
+      - run: helm lint "${{ inputs.chart }}" -f "${{ inputs.values }}"
+      - name: Render and validate
+        run: |
+          helm template app "${{ inputs.chart }}" -f "${{ inputs.values }}" > rendered.yaml
+          docker run --rm -i ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary \
+            -kubernetes-version "${{ inputs.kubernetes-version }}" - < rendered.yaml
+          if grep -qE '^kind: (${{ inputs.forbidden-kinds }})$' rendered.yaml; then
+            echo "the chart renders one of: ${{ inputs.forbidden-kinds }}" >&2
+            exit 1
+          fi
+      - name: App-specific checks
+        if: inputs.extra-check != ''
+        run: sh "${{ inputs.extra-check }}" "${{ inputs.chart }}" "${{ inputs.values }}"

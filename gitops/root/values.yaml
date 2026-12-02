@@ -1,0 +1,4 @@
+# Set by the root Application (local/root-app.yaml); there are no useful defaults.
+repoURL: ""
+targetRevision: main
+env: local          # selects gitops/envs/<env>/*.yaml

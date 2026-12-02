@@ -1,0 +1,31 @@
+{{- if .Values.networkPolicy.enabled }}
+# Only the cluster's own pods, the operator and namespaces labelled {{ .Values.networkPolicy.accessLabel }}=true
+# may reach the database pods. Egress is not restricted.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Values.clusterName }}-ingress
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: {{ .Values.clusterName }}
+  policyTypes:
+    - Ingress
+  ingress:
+    # instances of this cluster and anything else in this namespace
+    - from:
+        - podSelector: {}
+    # the operator (instance manager status endpoint and SQL)
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.operatorNamespace }}
+    # application namespaces
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              {{ .Values.networkPolicy.accessLabel }}: "true"
+      ports:
+        - port: 5432
+          protocol: TCP
+{{- end }}

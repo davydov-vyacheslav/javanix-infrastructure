@@ -1,0 +1,25 @@
+# Local cluster: k3s in Docker, same Traefik / local-path / NetworkPolicy controller as the VPS.
+# Pin `image` to the k3s version installed on the VPS once it is chosen (e.g. rancher/k3s:v1.xx.y-k3s1).
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: portal
+servers: 1
+agents: 0
+volumes:
+  # The snapshot git repository (local/sync.sh) is served to Argo CD from inside the cluster.
+  # up.sh replaces __SNAPSHOT_DIR__ with the absolute path.
+  - volume: __SNAPSHOT_DIR__:/gitsnap
+    nodeFilters:
+      - server:0
+ports:
+  # http://localhost:9000 -> Traefik. 9000 keeps the GitHub OAuth App callback of local runs unchanged.
+  - port: 9000:80
+    nodeFilters:
+      - loadbalancer
+registries:
+  # Push from the host to localhost:5001; pods pull the same image as portal-registry:5000.
+  create:
+    name: portal-registry
+    host: "0.0.0.0"
+    hostPort: "5001"

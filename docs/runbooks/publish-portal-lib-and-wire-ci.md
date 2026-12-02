@@ -1,0 +1,59 @@
+# Publish portal-lib and wire app CI
+
+The workflows are in `.github/workflows/`. Repository: https://github.com/davydov-vyacheslav/javanix-infrastructure
+(public: required for other repos to call its reusable workflows and for Argo CD to read it without credentials).
+
+## Versioning: one source of truth
+
+`version` in `charts/portal-lib/Chart.yaml` is the only place a library version is defined. There are no git tags to
+keep in step and no version in the workflow.
+
+- **Release:** bump `version` in `charts/portal-lib/Chart.yaml`, merge to `main`. The workflow `portal-lib-publish` runs
+  on changes under `charts/portal-lib/`, finds that the version is not in the registry and pushes
+  `oci://ghcr.io/davydov-vyacheslav/charts/portal-lib`. If the version is already published it does nothing (a notice
+  says so), so a change without a bump is never released by accident.
+- **Consumers** pin the version they use in their own `Chart.yaml` dependency (that is a choice, not a copy). In this
+  repo `ci` runs `helm dependency build`, which fails if the pin does not match the chart, so a forgotten bump shows up.
+- Docs refer to "the version in `Chart.yaml`"; do not write the number into prose.
+
+## One-time setup (you)
+
+1. Push `main` (done once the repo is on GitHub). Check that Actions is enabled and `ci` is green.
+2. First release: the workflow publishes the current version on the first push that touches `charts/portal-lib/`, or run
+   it from the Actions tab (`workflow_dispatch`).
+3. GitHub, your profile, Packages, `charts/portal-lib`, Package settings: set **visibility to Public** (new packages are
+   private by default; consumers and CI would need a token). Optionally connect the package to the repository.
+4. Check from a clean shell, without login:
+   `helm pull oci://ghcr.io/davydov-vyacheslav/charts/portal-lib --version <version in Chart.yaml>`.
+
+## Switch the apps
+
+authServer (same repo): keeps `repository: file://../../charts/portal-lib`; no change.
+
+rwx (`service-rwx`), once the package is public:
+1. `deploy/chart/Chart.yaml` points at `oci://ghcr.io/davydov-vyacheslav/charts`. Run `helm dependency update
+   deploy/chart`, commit `Chart.lock`; delete `deploy/ci/portal-lib-local.sh` and its mention in `docs/runbooks/deploy.md`.
+2. In its `.github/workflows/ci.yml` replace the last step of the static job with the reusable workflow:
+   ```yaml
+   static:
+     needs: [changes, backend, frontend]
+     if: (same condition as today)
+     uses: davydov-vyacheslav/javanix-infrastructure/.github/workflows/chart-static.yml@main
+     with:
+       chart: deploy/chart
+       values: deploy/chart/ci/values-ci.yaml
+       extra-check: deploy/ci/chart-checks.sh
+   ```
+   Then delete `deploy/ci/chart-static.sh` or keep it as the local runner (it calls the same `chart-checks.sh`).
+3. Pin `@main` while the platform is yours alone; use a tag or SHA once other people depend on it.
+
+## New apps
+
+A new app copies `service-rwx/deploy/chart` (values, `configmap.yaml`, a three-line `workload.yaml`, the helpers) and
+calls the same reusable workflow; see [add-an-application.md](add-an-application.md).
+
+## Not done on purpose
+
+- A reusable `version` action: `deploy/ci/version.sh` is eight lines and local builds use it too, so it stays in each app.
+- Publishing app charts from CI (`helm package` and `helm push` of the rwx chart, task O16 of `ops-helm-chart`): needs the
+  Argo CD `Application` shape decided first (OCI chart or git path).

@@ -1,0 +1,25 @@
+# Mutable tag: local images are rebuilt on every up.sh run, which pushes it and restarts the deployment.
+# In production CI bumps an immutable tag here instead.
+image:
+  repository: portal-registry:5000/auth-server
+  tag: dev
+  pullPolicy: Always
+
+issuer: http://localhost:9000
+
+# local/up.sh creates the m2m secret as {noop}
+allowNoopClientSecrets: true
+
+ingress:
+  host: localhost
+
+# Local development clients. m2m's {noop} secret is created by local/up.sh; production uses {bcrypt}.
+clients:
+  demo-app:
+    registration:
+      redirect-uris: [http://localhost:8081/login/oauth2/code/idp]
+  m2m:
+    secretKey: m2m
+    registration:
+      authorization-grant-types: [client_credentials]
+      scopes: [api]
