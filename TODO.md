@@ -11,7 +11,7 @@ Nothing observes the cluster yet. Apps emit, the platform collects; this item de
 - [ ] Logs: apps write JSON to stdout; choose the collector and retention.
 - [ ] Traces: optional OTLP endpoint (apps take it as a value); decide whether a collector is deployed at all.
 - [ ] Alerts: CNPG backup age and failed backups, certificate expiry, IdP down (probe `/.well-known/openid-configuration`), pod restarts/OOM, disk of the node and the Postgres volume.
-- [ ] Argo CD: add the stack as an Application in `gitops/root` (before the apps in the sync waves), with its own namespace and the labels above; keep it out of `local` k3d by default if it is too heavy.
+- [ ] Install: add the stack to `scripts/install.sh` (before the apps), with its own namespace and the labels above; keep it out of `local` k3d by default if it is too heavy.
 - [ ] Document the contract in `docs/` (what an app must emit, what the platform provides) so proj-rwx and proj-skill follow it.
 
 ## portal-lib gaps (added 2026-12-02 at the request of proj-rwx)

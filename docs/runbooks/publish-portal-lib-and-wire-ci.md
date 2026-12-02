@@ -1,7 +1,7 @@
 # Publish portal-lib and wire app CI
 
 The workflows are in `.github/workflows/`. Repository: https://github.com/davydov-vyacheslav/javanix-infrastructure
-(public: required for other repos to call its reusable workflows and for Argo CD to read it without credentials).
+(public: required for other repos to call its reusable workflows and for anyone, including the VPS, to pull it without credentials).
 
 ## Versioning: one source of truth
 
@@ -56,4 +56,4 @@ calls the same reusable workflow; see [add-an-application.md](add-an-application
 
 - A reusable `version` action: `deploy/ci/version.sh` is eight lines and local builds use it too, so it stays in each app.
 - Publishing app charts from CI (`helm package` and `helm push` of the rwx chart, task O16 of `ops-helm-chart`): needs the
-  Argo CD `Application` shape decided first (OCI chart or git path).
+  install method decided first (see `add-an-application.md`, step 5).

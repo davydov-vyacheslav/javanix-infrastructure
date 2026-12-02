@@ -38,5 +38,3 @@ build/
 # packaged chart dependencies (Chart.lock is committed)
 **/chart/charts/*.tgz
 
-# local GitOps snapshot repository served to Argo CD (see local/sync.sh)
-local/.snapshot/

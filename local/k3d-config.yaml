@@ -6,12 +6,6 @@ metadata:
   name: portal
 servers: 1
 agents: 0
-volumes:
-  # The snapshot git repository (local/sync.sh) is served to Argo CD from inside the cluster.
-  # up.sh replaces __SNAPSHOT_DIR__ with the absolute path.
-  - volume: __SNAPSHOT_DIR__:/gitsnap
-    nodeFilters:
-      - server:0
 ports:
   # http://localhost:9000 -> Traefik. 9000 keeps the GitHub OAuth App callback of local runs unchanged.
   - port: 9000:80

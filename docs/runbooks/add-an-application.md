@@ -28,7 +28,7 @@ dependencies:
 
 ## 2. The database and the Postgres NetworkPolicy
 
-Add to `gitops/envs/<env>/postgres.yaml`:
+Add to `envs/<env>/postgres.yaml`:
 
 ```yaml
 databases:
@@ -58,31 +58,32 @@ Two Secrets with the same password:
   `ensure_db_secret foo pg-foo foo foo-db`. Re-running `up.sh` keeps existing passwords. Other app secrets (OAuth client
   secrets and so on) are created there too, like `auth-server-github`.
 - **Production:** seal both with `kubeseal` (controller `sealed-secrets-controller` in `kube-system`) and commit the
-  SealedSecrets. Where they live and which Application applies them is **not decided yet** (nothing is sealed so far,
-  `kubeseal` is unverified); decide that before the first production app.
+  SealedSecrets. Where they live and how they are applied before `install.sh` is **not decided yet** (nothing is sealed
+  so far, `kubeseal` is unverified); decide that before the first production app.
 
 ## 4. The namespace
 
-The namespace must carry `portal.dev/db-access: "true"`. Via the Application (preferred, step 5) it is
-`managedNamespaceMetadata`; for a local app without an Application yet, `up.sh` does
-`kubectl label namespace foo portal.dev/db-access=true`. A missing label shows as a connection timeout to Postgres.
+The namespace must carry `portal.dev/db-access: "true"`. For an app in this repo, `scripts/install.sh` creates and
+labels it; for an app deployed from its own repo, `local/up.sh` does
+`kubectl label namespace foo portal.dev/db-access=true` locally, and production applies the label with the namespace.
+A missing label shows as a connection timeout to Postgres.
 
-## 5. The Argo CD Application
+## 5. The release
 
-1. Per-environment values: `gitops/envs/<env>/foo.yaml` (image repository and **immutable** tag, ingress host, issuer or
-   other URLs; local may use tag `dev`).
-2. In `gitops/root/templates/applications.yaml` copy the `auth-server` block: name `foo`, `sync-wave: "2"`, `path` of the
-   chart, `valueFiles` `../../gitops/envs/{{ .Values.env }}/foo.yaml`, `destination.namespace: foo`, and keep
-   `managedNamespaceMetadata` with the db-access label. Do not add a resources-finalizer.
-3. Chart in another repository: use that repository as `repoURL` and a path to its chart; the env values must then be
-   reachable too (a second source or values inside the app repo). **This variant is not used yet**; decide it together
-   with how app charts are published (see the portal-lib runbook, "Not done on purpose").
+For an app whose chart is in this repo: add its `helm upgrade --install` to `scripts/install.sh` after the database step
+(namespace, db-access label, `helm dependency build`, `-f envs/<env>/foo.yaml`) and its values to `envs/<env>/foo.yaml`
+(image repository and **immutable** tag, ingress host, issuer or other URLs; local may use tag `dev`).
+
+For an app with its own repo and chart: its own CI or runbook installs it
+(`helm upgrade --install foo <chart> -n foo -f <values>`) after the platform exists; this repo only provides the
+database, the namespace label and the Secrets. How production does that (ansible or CI) is **not decided yet**, decide it
+together with how app charts are published (see the portal-lib runbook, "Not done on purpose").
 
 ## 6. Verify
 
 ```bash
-local/sync.sh                                 # local only; production: push to main
-kubectl -n argocd get application foo         # Synced, Healthy
+scripts/install.sh local                      # or local/up.sh
+helm list -n foo                              # deployed
 kubectl -n portal get database                # postgres-foo, applied
 kubectl -n foo get pods,networkpolicy
 local/db-forward.sh foo                       # connect from the host
@@ -93,6 +94,6 @@ connect to `postgres-rw.portal.svc.cluster.local:5432`.
 
 ## 7. If the app is an OIDC client of the auth server
 
-Add a client under `clients:` in `gitops/envs/<env>/auth-server.yaml` (redirect URIs, optional `secretKey`) and, for a
+Add a client under `clients:` in `envs/<env>/auth-server.yaml` (redirect URIs, optional `secretKey`) and, for a
 confidential client, its `{bcrypt}` secret to the Secret `auth-server-clients`. The key is the client's internal id and
 must never be renamed.

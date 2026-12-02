@@ -1,5 +1,0 @@
-apiVersion: v2
-name: portal-apps
-description: App of apps. Renders one Argo CD Application per platform component and per portal application.
-type: application
-version: 0.1.0

@@ -1,8 +1,8 @@
 # javanix-infrastructure
 
 Infrastructure for a personal **portal** of several web apps with single sign-on: one single-node k3s cluster on an
-OVH VPS, everything packaged with Helm and deployed GitOps-style with Argo CD. This repository holds the platform
-(identity provider, database, shared charts, GitOps definitions, local environment) and the docs to run it. The apps
+OVH VPS, everything packaged with Helm and installed with one script (`scripts/install.sh`). This repository holds the
+platform (identity provider, database, shared charts, per-environment values, local environment) and the docs to run it. The apps
 themselves live in their own repositories.
 
 **Status:** the local environment (k3d) works end to end. Production (VPS, Ansible, TLS, sealed secrets,
@@ -17,8 +17,9 @@ observability) is not built yet; see [TODO.md](TODO.md).
 | [`authServer/`](authServer/README.md) | OIDC identity provider: Spring Authorization Server, GitHub as the only upstream login, PostgreSQL. Includes its Helm chart. |
 | [`charts/portal-lib/`](charts/portal-lib/README.md) | Library chart shared by all app charts: hardened Deployment, Service, Ingress, NetworkPolicy, Spring config and secret mounting. Published to GHCR as an OCI chart. |
 | [`charts/postgres/`](charts/postgres) | CloudNativePG cluster, with one database and one login role per app, and its NetworkPolicy. |
-| [`gitops/`](gitops) | Argo CD app-of-apps (`root`) and per-environment values (`envs/<env>`). |
-| [`local/`](local) | Local environment scripts: k3d cluster, Argo CD, local secrets. |
+| [`envs/`](envs) | Per-environment values (`envs/<env>/`). |
+| [`scripts/`](scripts) | `install.sh <env>`: the platform with plain Helm, in order. Used locally and later in production. |
+| [`local/`](local) | Local environment scripts: k3d cluster, local secrets, database forward. |
 | [`docs/`](docs) | [Architecture diagrams](docs/architecture/README.md) (C4) and [runbooks](docs/runbooks/README.md). |
 | [`.github/`](.github) | CI: chart checks, security scans, portal-lib publishing, a reusable chart workflow for app repos. |
 
@@ -26,33 +27,33 @@ observability) is not built yet; see [TODO.md](TODO.md).
 
 - **Isolation per app:** own namespace, own chart, own database and credentials. Only the Postgres cluster is shared,
   reachable at `postgres-rw.portal.svc.cluster.local`, and only from namespaces labelled `portal.dev/db-access=true`.
-- **GitOps:** Argo CD syncs `gitops/root`, which creates one Application per component in sync waves
-  (operators, then Postgres, then apps).
+- **Install:** `scripts/install.sh <env>` runs `helm upgrade --install` in order (operators, then Postgres, then apps).
+  No GitOps controller; see the [infrastructure runbook](docs/runbooks/infrastructure.md) for why and when to add one.
 - **Secrets** are Kubernetes Secrets mounted as files, never env vars or values. Production will use Sealed Secrets.
 - **Images and charts** are built on GitHub and stored in GHCR.
 
 ## Quick start (local)
 
-Needs `docker`, `k3d`, `kubectl`, `helm`, `openssl`, `git`.
+Needs `docker`, `k3d`, `kubectl`, `helm`, `openssl`.
 
 ```bash
 # optional, for the real GitHub login: local/.env (git-ignored)
 #   GITHUB_CLIENT_ID=...
 #   GITHUB_CLIENT_SECRET=...      OAuth App callback: http://localhost:9000/login/oauth2/code/github
-local/up.sh        # cluster, Argo CD, image build; Argo CD deploys Postgres and the auth server
-local/sync.sh      # after editing gitops/, charts/ or authServer/chart
+local/up.sh        # cluster, Secrets, image build, then scripts/install.sh local (Postgres, auth server)
+                   # re-run it after editing charts/, envs/ or authServer/
 local/down.sh      # delete the cluster and its data
 
 curl -u m2m:m2m-secret -d grant_type=client_credentials -d scope=api http://localhost:9000/oauth2/token
 ```
 
-Auth server: <http://localhost:9000/.well-known/openid-configuration>, Argo CD: <http://argocd.localhost:9000>.
-Local runs on plain HTTP on purpose. The local Argo CD reads a snapshot of your working tree, so pushing to GitHub does
-not update it; details in the [infrastructure runbook](docs/runbooks/infrastructure.md).
+Auth server: <http://localhost:9000/.well-known/openid-configuration>.
+Local runs on plain HTTP on purpose. Scripts apply your working tree as it is; pushing to GitHub changes nothing in the
+cluster. Details in the [infrastructure runbook](docs/runbooks/infrastructure.md).
 
 ## Documentation
 
-- [Runbooks](docs/runbooks/README.md): operating the platform, using Argo CD, adding an application, releasing portal-lib.
+- [Runbooks](docs/runbooks/README.md): operating the platform, adding an application, releasing portal-lib.
 - [Architecture](docs/architecture/README.md): C4 context and container diagrams.
 - [authServer/README.md](authServer/README.md): configuration, footprint measurements, operations.
 - Open work: [TODO.md](TODO.md) (platform) and [authServer/TODO.md](authServer/TODO.md).

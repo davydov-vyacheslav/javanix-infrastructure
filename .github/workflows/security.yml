@@ -43,7 +43,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/rendered"
           helm dependency build authServer/chart
-          helm template auth-server authServer/chart -f gitops/envs/local/auth-server.yaml > "$RUNNER_TEMP/rendered/auth-server.yaml"
+          helm template auth-server authServer/chart -f envs/local/auth-server.yaml > "$RUNNER_TEMP/rendered/auth-server.yaml"
           helm template postgres charts/postgres > "$RUNNER_TEMP/rendered/postgres.yaml"
           cp authServer/Dockerfile "$RUNNER_TEMP/rendered/Dockerfile"
       - uses: aquasecurity/trivy-action@v0.36.0
