@@ -31,7 +31,7 @@ jobs:
         with:
           version: v4.3.2
       - name: Dependencies (pom.xml) and licences
-        uses: aquasecurity/trivy-action@0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: authServer
@@ -46,7 +46,7 @@ jobs:
           helm template auth-server authServer/chart -f gitops/envs/local/auth-server.yaml > "$RUNNER_TEMP/rendered/auth-server.yaml"
           helm template postgres charts/postgres > "$RUNNER_TEMP/rendered/postgres.yaml"
           cp authServer/Dockerfile "$RUNNER_TEMP/rendered/Dockerfile"
-      - uses: aquasecurity/trivy-action@0.36.0
+      - uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: config
           scan-ref: ${{ runner.temp }}/rendered
@@ -58,7 +58,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: docker build -t auth-server:scan authServer
-      - uses: aquasecurity/trivy-action@0.36.0
+      - uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: auth-server:scan
           severity: HIGH,CRITICAL

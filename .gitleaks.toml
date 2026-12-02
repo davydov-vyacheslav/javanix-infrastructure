@@ -3,7 +3,7 @@
 [extend]
 useDefault = true
 
-[[allowlists]]
+[allowlist]
 description = "local development smoke-test credentials"
 regexTarget = "match"
 regexes = ['''m2m:m2m-secret''']
