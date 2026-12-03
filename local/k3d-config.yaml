@@ -6,6 +6,11 @@ metadata:
   name: portal
 servers: 1
 agents: 0
+options:
+  runtime:
+    # The VPS has 8 GB: cap the k3s node container to the same, so footprint and eviction behave like production.
+    # Takes effect on cluster creation only: ./local/down.sh then ./local/up.sh (the database is lost).
+    serversMemory: "8g"
 ports:
   # http://localhost:9000 -> Traefik. 9000 keeps the GitHub OAuth App callback of local runs unchanged.
   - port: 9000:80

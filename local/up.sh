@@ -35,6 +35,9 @@ kubectl create namespace idp --dry-run=client -o yaml | apply
 # Secrets. install.sh labels idp itself; rwx is deployed from its own repo, so it is created and labelled here.
 kubectl create namespace rwx --dry-run=client -o yaml | apply
 kubectl label namespace rwx portal.dev/db-access=true portal.dev/idp-client=true --overwrite >/dev/null
+# Skill Tree (service-skills): same, namespace skills.
+kubectl create namespace skills --dry-run=client -o yaml | apply
+kubectl label namespace skills portal.dev/db-access=true portal.dev/idp-client=true --overwrite >/dev/null
 
 # The same generated password goes to the role secret (namespace persistence, read by CloudNativePG) and to the
 # application's own secret (its namespace). Kept across runs.
@@ -50,6 +53,7 @@ ensure_db_secret() { # <role> <role secret in persistence> <app namespace> <app 
 }
 ensure_db_secret idp pg-idp idp auth-server-db
 ensure_db_secret rwx pg-rwx rwx rwx-db
+ensure_db_secret skills pg-skills skills skills-db
 
 kubectl -n idp create secret generic auth-server-github \
   --from-literal=client-id="${GITHUB_CLIENT_ID:-placeholder-id}" \
@@ -61,12 +65,24 @@ rwx_secret=$(kubectl -n rwx get secret rwx-oidc -o jsonpath='{.data.client-secre
 [[ -n "$rwx_secret" ]] || rwx_secret=$(openssl rand -hex 24)
 kubectl -n rwx create secret generic rwx-oidc \
   --from-literal=client-secret="$rwx_secret" --dry-run=client -o yaml | apply
+# Skill Tree's OIDC client secret, same scheme (read for a bootRun on the host:
+#   kubectl -n skills get secret skills-oidc -o jsonpath='{.data.client-secret}' | base64 -d )
+skill_secret=$(kubectl -n skills get secret skills-oidc -o jsonpath='{.data.client-secret}' 2>/dev/null | base64 -d || true)
+[[ -n "$skill_secret" ]] || skill_secret=$(openssl rand -hex 24)
+kubectl -n skills create secret generic skills-oidc \
+  --from-literal=client-secret="$skill_secret" --dry-run=client -o yaml | apply
 kubectl -n idp create secret generic auth-server-clients \
-  --from-literal=m2m='{noop}m2m-secret' --from-literal=rwx="{noop}$rwx_secret" --dry-run=client -o yaml | apply
+  --from-literal=m2m='{noop}m2m-secret' --from-literal=rwx="{noop}$rwx_secret" \
+  --from-literal=skills="{noop}$skill_secret" --dry-run=client -o yaml | apply
 
 # --- auth server image (before the release, so the pod can pull it) -----------------------------------------------------
 docker build -t localhost:5001/auth-server:dev "$ROOT/authServer"
 docker push localhost:5001/auth-server:dev
+
+# --- the apps.json of the app switcher (http://apps.localhost:9000/apps.json) ---------------------------------------------
+kubectl apply -f "$ROOT/envs/local/apps-json.yaml" >/dev/null
+kubectl -n portal-apps create configmap apps-icons --from-file="$ROOT/envs/local/apps-icons" --dry-run=client -o yaml | apply
+kubectl -n portal-apps rollout restart deploy/apps-json >/dev/null
 
 # --- the platform -------------------------------------------------------------------------------------------------------
 "$ROOT/scripts/install.sh" local

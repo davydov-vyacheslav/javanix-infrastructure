@@ -18,7 +18,7 @@ observability) is not built yet; see [TODO.md](TODO.md).
 | [`charts/portal-lib/`](charts/portal-lib/README.md) | Library chart shared by all app charts: hardened Deployment, Service, Ingress, NetworkPolicy, Spring config and secret mounting. Published to GHCR as an OCI chart. |
 | [`charts/postgres/`](charts/postgres) | CloudNativePG cluster, with one database and one login role per app, and its NetworkPolicy. |
 | [`envs/`](envs) | Per-environment values (`envs/<env>/`). |
-| [`scripts/`](scripts) | `install.sh <env>`: the platform with plain Helm, in order. Used locally and later in production. |
+| [`scripts/`](scripts) | `install.sh <env>`: the platform with plain Helm, in order. Used locally and later in production. `release.sh <product> <major\|minor\|patch>`: next version and the tag that releases a product ([runbook](docs/runbooks/release.md)). |
 | [`local/`](local) | Local environment scripts: k3d cluster, local secrets, database forward. |
 | [`docs/`](docs) | [Architecture diagrams](docs/architecture/README.md) (C4) and [runbooks](docs/runbooks/README.md). |
 | [`.github/`](.github) | CI: chart checks, security scans, portal-lib publishing, a reusable chart workflow for app repos. |
@@ -53,7 +53,7 @@ cluster. Details in the [infrastructure runbook](docs/runbooks/infrastructure.md
 
 ## Documentation
 
-- [Runbooks](docs/runbooks/README.md): operating the platform, adding an application, releasing portal-lib.
+- [Runbooks](docs/runbooks/README.md): operating the platform, adding an application, releasing products (`scripts/release.sh`).
 - [Architecture](docs/architecture/README.md): C4 context and container diagrams.
 - [authServer/README.md](authServer/README.md): configuration, footprint measurements, operations.
 - Open work: [TODO.md](TODO.md) (platform) and [authServer/TODO.md](authServer/TODO.md).

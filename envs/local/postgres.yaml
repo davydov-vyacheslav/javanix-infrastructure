@@ -3,6 +3,8 @@ databases:
     passwordSecret: pg-idp
   - name: rwx
     passwordSecret: pg-rwx
+  - name: skills
+    passwordSecret: pg-skills
 
 networkPolicy:
   monitoringNamespaceLabels:
