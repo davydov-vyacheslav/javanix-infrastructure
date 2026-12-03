@@ -44,3 +44,37 @@
             {{- end }}
       {{- end }}
 {{- end }}
+
+{{/*
+  portal-lib.springAppEnv (root context): portal-lib.springEnv plus the management port (from the extraPorts entry
+  named "management", as MANAGEMENT_SERVER_PORT) and, only when .Values.javaOpts is set, JAVA_TOOL_OPTIONS
+  (otherwise the image's own stays in force). Nothing secret. Concatenate more env after it if needed.
+*/}}
+{{- define "portal-lib.springAppEnv" -}}
+{{ include "portal-lib.springEnv" . }}
+{{- range .Values.extraPorts }}
+{{- if eq .name "management" }}
+- name: MANAGEMENT_SERVER_PORT
+  value: {{ .port | quote }}
+{{- end }}
+{{- end }}
+{{- with .Values.javaOpts }}
+- name: JAVA_TOOL_OPTIONS
+  value: {{ . | quote }}
+{{- end }}
+{{- end }}
+
+{{/*
+  portal-lib.springAppVolumes: dict "context" <root .> "prefix" <settings prefix of the app, e.g. "skills">
+  portal-lib.springVolumes for the standard app secrets: the database login (.Values.database.existingSecret, keys
+  username and password, as spring.datasource.username / password) and the portal IdP client
+  (.Values.auth.idp.existingSecret, key client-secret, as <prefix>.auth.idp.client-secret).
+*/}}
+{{- define "portal-lib.springAppVolumes" -}}
+{{- $v := .context.Values -}}
+{{ include "portal-lib.springVolumes" (dict "context" .context "secrets" (list
+    (dict "name" $v.database.existingSecret
+          "files" (list (list "username" "spring.datasource.username") (list "password" "spring.datasource.password")))
+    (dict "name" $v.auth.idp.existingSecret
+          "files" (list (list "client-secret" (printf "%s.auth.idp.client-secret" .prefix)))))) }}
+{{- end }}

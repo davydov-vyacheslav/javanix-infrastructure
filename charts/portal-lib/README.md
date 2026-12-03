@@ -6,7 +6,7 @@ Library chart (renders nothing on its own). An application chart depends on it a
 # Chart.yaml of the app
 dependencies:
   - name: portal-lib
-    version: 0.2.0
+    version: 0.3.0
     repository: oci://ghcr.io/davydov-vyacheslav/charts   # file://../../charts/portal-lib inside this repo
 ```
 
@@ -45,7 +45,11 @@ the name of every object; the container is named after the chart.
 Two more templates:
 
 - `portal-lib.networkpolicy` (root context): renders when `networkPolicy.enabled`. Ingress only: the ingress controller's namespace (`networkPolicy.ingressControllerNamespaceLabels`, default kube-system) reaches the app port; `networkPolicy.appClientsNamespaceLabels`, if set, also reaches the app port (other apps calling this one in-cluster, e.g. the IdP's token endpoint); `networkPolicy.monitoringNamespaceLabels`, if set, reaches the `extraPorts`. Extra ports are never open to the ingress controller.
-- Spring convention (`_spring.tpl`): `portal-lib.springEnv` (the pointer to `/config`), `portal-lib.springVolumeMounts` (`/config`, `/secrets`) and `portal-lib.springVolumes`, which projects Secret keys as files named after the Spring property, for `configtree:`. See the header of `_spring.tpl` for the argument shape; authServer and rwx are the examples.
+- Spring convention (`_spring.tpl`): `portal-lib.springEnv` (the pointer to `/config`), `portal-lib.springVolumeMounts` (`/config`, `/secrets`) and `portal-lib.springVolumes`, which projects Secret keys as files named after the Spring property, for `configtree:`. See the header of `_spring.tpl` for the argument shape; authServer is the example.
+- Standard app wrappers (`_spring.tpl`), for apps with a database and an OIDC client of the portal IdP (skills, rwx):
+  - `portal-lib.springAppEnv` (root context): `springEnv` plus `MANAGEMENT_SERVER_PORT` (from the `extraPorts` entry named `management`) and, only when `javaOpts` is set, `JAVA_TOOL_OPTIONS` (empty keeps the image's flags).
+  - `portal-lib.springAppVolumes` (`dict "context" . "prefix" "<app>"`): `springVolumes` with the database Secret (`database.existingSecret`: `username`, `password` as `spring.datasource.*`) and the IdP client Secret (`auth.idp.existingSecret`: `client-secret` as `<prefix>.auth.idp.client-secret`).
+  - Call sites: `"env" (include "portal-lib.springAppEnv" .)` and `"volumes" (include "portal-lib.springAppVolumes" (dict "context" . "prefix" "skills"))`.
 
 Every pod gets: non-root, read-only root filesystem, no capabilities, `RuntimeDefault` seccomp, no service account
 token.
