@@ -272,6 +272,68 @@ alloy:
         forward_to = [prometheus.remote_write.vm.receiver]
       }
 
+      // Volume usage: the kubelet reports it per PVC (namespace, persistentvolumeclaim). With local-path volumes
+      // (k3s default) every PVC is a directory on the node disk, so the numbers are those of the node file system.
+      prometheus.scrape "kubelet_volumes" {
+        targets           = discovery.relabel.cadvisor.output
+        scheme            = "https"
+        metrics_path      = "/metrics"
+        bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+        scrape_interval   = "60s"
+        tls_config {
+          insecure_skip_verify = true
+        }
+        forward_to = [prometheus.relabel.kubelet_volumes.receiver]
+      }
+
+      prometheus.relabel "kubelet_volumes" {
+        rule {
+          source_labels = ["__name__"]
+          regex         = "kubelet_volume_stats_(used|available|capacity)_bytes"
+          action        = "keep"
+        }
+        forward_to = [prometheus.remote_write.vm.receiver]
+      }
+
+      // Size of the observability stores themselves (VictoriaMetrics and VictoriaLogs, container port named "http")
+      discovery.relabel "stores" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_label_app_kubernetes_io_name", "__meta_kubernetes_pod_container_port_name"]
+          separator     = ";"
+          regex         = "monitoring;victoria-(metrics|logs)-single;http"
+          action        = "keep"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_ip", "__meta_kubernetes_pod_container_port_number"]
+          separator     = ":"
+          target_label  = "__address__"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+      }
+
+      prometheus.scrape "stores" {
+        targets      = discovery.relabel.stores.output
+        metrics_path = "/metrics"
+        forward_to   = [prometheus.relabel.stores.receiver]
+      }
+
+      prometheus.relabel "stores" {
+        rule {
+          source_labels = ["__name__"]
+          regex         = "up|vm_data_size_bytes|vm_free_disk_space_bytes|vl_data_size_bytes|vl_free_disk_space_bytes|vl_total_disk_space_bytes"
+          action        = "keep"
+        }
+        forward_to = [prometheus.remote_write.vm.receiver]
+      }
+
       prometheus.remote_write "vm" {
         endpoint {
           url = "http://victoria-metrics.monitoring.svc.cluster.local:8428/api/v1/write"

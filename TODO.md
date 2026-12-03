@@ -19,6 +19,11 @@ Nothing observes the cluster yet. Apps emit, the platform collects; this item de
 - [ ] Install: add the stack to `scripts/install.sh` (before the apps), with its own namespace and the labels above; keep it out of `local` k3d by default if it is too heavy.
 - [ ] Document the contract in `docs/` (what an app must emit, what the platform provides) so proj-rwx and proj-skill follow it.
 
+- [x] (local k3d, 2026-12-03) Storage on the overview dashboard: row "Storage (disk of the node)" (node disk used gauge and free bytes, disk over time, data size of PostgreSQL / VictoriaMetrics / VictoriaLogs); Alloy scrapes `kubelet_volume_stats_{used,available,capacity}_bytes` (kubelet `/metrics`, 60 s) and the stores' own `vm_*` / `vl_*` size and disk series. Caveat found: with `local-path` every PVC is a directory on the node disk, so Kubernetes reports the same used/capacity (the whole node file system) for all PVCs; the panels are labelled that way.
+- [ ] Storage, still open: (a) a per-PVC used/capacity panel once production has real separate volumes (not on k3d/local-path: it would show the node disk three times); (b) alert on node disk used above 85% and on a growth forecast (`predict_linear` on node disk used) together with the other alerts below; (c) decide where Docker/containerd image and build cache cleanup happens on the VPS (images of every release pile up on the node disk); (d) measure the same panels on the production node after the first deploy (the local VM disk is not representative: it was 87% full on 2026-12-03).
+- [x] (2026-12-03) JVM (Micrometer) dashboard: variable `instance` now has "All" (multi, default), queries use `instance=~"$instance"`, so pod restarts (new IP per pod, Recreate strategy) do not leave the panels empty. Still open: default `application` is the first in the list (auth-server); pick a default or add "All" if wanted.
+- [ ] Logs dashboards show nothing while apps are quiet (Spring logs no line per request at INFO): decide whether to add an access log or a request-level log line for the apps (cost: log volume and a little memory), after the skills footprint work is finished.
+
 ## portal-lib gaps (added 2026-12-02 at the request of proj-rwx)
 
 portal-lib 0.1.0 has no knobs that proj-rwx needs; proj-rwx runs on a fallback until they exist.

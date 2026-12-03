@@ -464,7 +464,7 @@
       "type": "prometheus",
       "uid": "victoriametrics"
      },
-     "expr": "sum by (datname)(rate(cnpg_pg_stat_database_xact_commit{datname=~\"idp|rwx\"}[5m]))",
+     "expr": "sum by (datname)(rate(cnpg_pg_stat_database_xact_commit{datname=~\"idp|rwx|skills\"}[5m]))",
      "legendFormat": "{{datname}} commit"
     },
     {
@@ -473,7 +473,7 @@
       "type": "prometheus",
       "uid": "victoriametrics"
      },
-     "expr": "sum by (datname)(rate(cnpg_pg_stat_database_xact_rollback{datname=~\"idp|rwx\"}[5m]))",
+     "expr": "sum by (datname)(rate(cnpg_pg_stat_database_xact_rollback{datname=~\"idp|rwx|skills\"}[5m]))",
      "legendFormat": "{{datname}} rollback"
     }
    ],
@@ -592,7 +592,7 @@
       "type": "prometheus",
       "uid": "victoriametrics"
      },
-     "expr": "cnpg_pg_database_size_bytes{datname=~\"idp|rwx\"}",
+     "expr": "cnpg_pg_database_size_bytes{datname=~\"idp|rwx|skills\"}",
      "legendFormat": "{{datname}}"
     }
    ]
@@ -697,7 +697,7 @@
       "type": "prometheus",
       "uid": "victoriametrics"
      },
-     "expr": "sum by (datname)(increase(cnpg_pg_stat_database_deadlocks{datname=~\"idp|rwx\"}[1h]))",
+     "expr": "sum by (datname)(increase(cnpg_pg_stat_database_deadlocks{datname=~\"idp|rwx|skills\"}[1h]))",
      "legendFormat": "{{datname}}"
     }
    ],
