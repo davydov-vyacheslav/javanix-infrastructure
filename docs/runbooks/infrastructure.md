@@ -13,7 +13,7 @@ envs/<env>/*.yaml          per-environment values
 - **Everything is Helm.** Apps use the library chart `charts/portal-lib` (Deployment, Service, Ingress, NetworkPolicy,
   Spring config/secret mounting). Built on GitHub, images and OCI charts in GHCR.
 - **One Postgres cluster, one database and one login role per app**, reached at
-  `postgres-rw.portal.svc.cluster.local:5432`. Only namespaces labelled `portal.dev/db-access=true` may connect.
+  `postgres-rw.persistence.svc.cluster.local:5432`. Only namespaces labelled `portal.dev/db-access=true` may connect.
 - **Secrets never live in values files.** They are Kubernetes Secrets mounted as files (Spring `configtree:`). Locally
   `local/up.sh` creates them; in production they are SealedSecrets (not written yet).
 - **Environments.** `local` exists (k3d). `prod` (k3s on the OVH VPS, ansible) does not exist yet; see "Not there yet".
@@ -43,10 +43,10 @@ Needs `docker`, `k3d`, `kubectl`, `helm`, `openssl`.
 
 ```bash
 helm list -A                                       # releases and their status
-kubectl -n portal get cluster,database             # Postgres and one Database per app
+kubectl -n persistence get cluster,database             # Postgres and one Database per app
 kubectl -n idp get pods,ingress
 kubectl -n idp logs deploy/auth-server
-kubectl -n portal get networkpolicy
+kubectl -n persistence get networkpolicy
 ```
 
 ## Troubleshooting
@@ -54,7 +54,7 @@ kubectl -n portal get networkpolicy
 | Symptom | Likely cause / fix |
 |---|---|
 | The cluster was created when Argo CD was still used (namespace `argocd`, a `/gitsnap` mount) | `local/down.sh`, then `local/up.sh`; `helm upgrade` cannot adopt objects Argo CD owns |
-| `install.sh` hangs at the Postgres step | the CNPG Cluster is not Ready: `kubectl -n portal describe cluster postgres`; usually a missing role Secret `pg-<app>` |
+| `install.sh` hangs at the Postgres step | the CNPG Cluster is not Ready: `kubectl -n persistence describe cluster postgres`; usually a missing role Secret `pg-<app>` |
 | Auth server crash-loops with a DB error | the app Secret (`auth-server-db`) and the role Secret (`pg-idp` in `portal`) must hold the same password; re-run `up.sh` (it keeps existing passwords) |
 | Connection to Postgres times out from an app | the app's namespace lacks the label `portal.dev/db-access=true` (NetworkPolicy drops it) |
 | Edited a chart, nothing changed locally | run `scripts/install.sh local` (or `up.sh`) |

@@ -26,7 +26,7 @@ observability) is not built yet; see [TODO.md](TODO.md).
 ## Design in short
 
 - **Isolation per app:** own namespace, own chart, own database and credentials. Only the Postgres cluster is shared,
-  reachable at `postgres-rw.portal.svc.cluster.local`, and only from namespaces labelled `portal.dev/db-access=true`.
+  reachable at `postgres-rw.persistence.svc.cluster.local`, and only from namespaces labelled `portal.dev/db-access=true`.
 - **Install:** `scripts/install.sh <env>` runs `helm upgrade --install` in order (operators, then Postgres, then apps).
   No GitOps controller; see the [infrastructure runbook](docs/runbooks/infrastructure.md) for why and when to add one.
 - **Secrets** are Kubernetes Secrets mounted as files, never env vars or values. Production will use Sealed Secrets.

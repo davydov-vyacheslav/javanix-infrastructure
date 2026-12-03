@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Repository layout
 
 Infrastructure for a personal "portal" of several apps: single-node k3s on an OVH VPS (set up with ansible, terraform only if needed), everything packaged with Helm and installed through `scripts/install.sh <env>` (no GitOps controller: decided 2026-12-02, reasons and when to bring Argo CD back in `docs/runbooks/infrastructure.md`), secrets as Sealed Secrets, builds on GitHub (public repos, images and OCI charts in GHCR). Local dev uses k3d (not kind, not docker compose). Decided design:
-- One CloudNativePG cluster in namespace `portal`; **one database and one login role per app** (not schemas). Apps live in their own namespaces and reach it at `postgres-rw.portal.svc.cluster.local`, each with its own credentials Secret.
+- One CloudNativePG cluster in namespace `persistence`; **one database and one login role per app** (not schemas). Apps live in their own namespaces and reach it at `postgres-rw.persistence.svc.cluster.local`, each with its own credentials Secret.
 - Each app is isolated and ships its own chart, built on the shared library chart `charts/portal-lib`.
 
 Current contents:

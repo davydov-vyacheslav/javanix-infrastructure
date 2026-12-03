@@ -5,7 +5,7 @@
 #
 # Usage: scripts/install.sh <env>      env selects envs/<env>/*.yaml (local today; prod is not written yet)
 #
-# Prerequisites it does NOT create: the Secrets the charts reference (role secrets pg-<app> in namespace portal,
+# Prerequisites it does NOT create: the Secrets the charts reference (role secrets pg-<app> in namespace persistence,
 # the apps' own Secrets). Locally local/up.sh creates them; in production they are Sealed Secrets applied before this.
 # Order matters and is the script's order: operators, then the database, then the apps that use it.
 set -euo pipefail
@@ -39,12 +39,12 @@ helm upgrade --install cnpg cnpg/cloudnative-pg --version "$CNPG_VERSION" \
   --namespace cnpg-system --create-namespace --wait --timeout 5m
 
 # --- the shared database ------------------------------------------------------------------------------------------
-helm upgrade --install postgres "$ROOT/charts/postgres" --namespace portal --create-namespace \
+helm upgrade --install postgres "$ROOT/charts/postgres" --namespace persistence --create-namespace \
   -f "$ROOT/envs/$env/postgres.yaml" --wait --timeout 5m
 # helm does not know when a CNPG Cluster or Database is usable, so wait for them here
-kubectl -n portal wait --for=condition=Ready cluster.postgresql.cnpg.io --all --timeout=600s
-if kubectl -n portal get databases.postgresql.cnpg.io -o name 2>/dev/null | grep -q .; then
-  kubectl -n portal wait --for=jsonpath='{.status.applied}'=true databases.postgresql.cnpg.io --all --timeout=300s
+kubectl -n persistence wait --for=condition=Ready cluster.postgresql.cnpg.io --all --timeout=600s
+if kubectl -n persistence get databases.postgresql.cnpg.io -o name 2>/dev/null | grep -q .; then
+  kubectl -n persistence wait --for=jsonpath='{.status.applied}'=true databases.postgresql.cnpg.io --all --timeout=300s
 fi
 
 # --- monitoring (optional: installed when the env has the files; docs/runbooks/observability-stack.md) --------------

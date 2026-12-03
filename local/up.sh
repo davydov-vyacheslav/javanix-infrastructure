@@ -29,22 +29,22 @@ kubectl config use-context "k3d-$CLUSTER" >/dev/null
 
 # --- namespaces and secrets (not in git; Sealed Secrets will carry these in production) ---------------------------
 apply() { kubectl apply -f - >/dev/null; }
-kubectl create namespace portal --dry-run=client -o yaml | apply
+kubectl create namespace persistence --dry-run=client -o yaml | apply
 kubectl create namespace idp --dry-run=client -o yaml | apply
 # Namespaces must exist (and carry the db-access label that lets them through the Postgres NetworkPolicy) before their
 # Secrets. install.sh labels idp itself; rwx is deployed from its own repo, so it is created and labelled here.
 kubectl create namespace rwx --dry-run=client -o yaml | apply
 kubectl label namespace rwx portal.dev/db-access=true portal.dev/idp-client=true --overwrite >/dev/null
 
-# The same generated password goes to the role secret (namespace portal, read by CloudNativePG) and to the
+# The same generated password goes to the role secret (namespace persistence, read by CloudNativePG) and to the
 # application's own secret (its namespace). Kept across runs.
-ensure_db_secret() { # <role> <role secret in portal> <app namespace> <app secret>
+ensure_db_secret() { # <role> <role secret in persistence> <app namespace> <app secret>
   local role=$1 pg_secret=$2 app_ns=$3 app_secret=$4 password
-  password=$(kubectl -n portal get secret "$pg_secret" -o jsonpath='{.data.password}' 2>/dev/null | base64 -d || true)
+  password=$(kubectl -n persistence get secret "$pg_secret" -o jsonpath='{.data.password}' 2>/dev/null | base64 -d || true)
   [[ -n "$password" ]] || password=$(openssl rand -hex 24)
-  kubectl -n portal create secret generic "$pg_secret" --type=kubernetes.io/basic-auth \
+  kubectl -n persistence create secret generic "$pg_secret" --type=kubernetes.io/basic-auth \
     --from-literal=username="$role" --from-literal=password="$password" --dry-run=client -o yaml | apply
-  kubectl -n portal label secret "$pg_secret" cnpg.io/reload=true --overwrite >/dev/null
+  kubectl -n persistence label secret "$pg_secret" cnpg.io/reload=true --overwrite >/dev/null
   kubectl -n "$app_ns" create secret generic "$app_secret" \
     --from-literal=username="$role" --from-literal=password="$password" --dry-run=client -o yaml | apply
 }

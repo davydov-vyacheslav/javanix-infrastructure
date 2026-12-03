@@ -17,7 +17,7 @@ dependencies:
 
 - Non-secret settings: a ConfigMap rendered as Spring config. Secrets: mounted files named after the Spring property
   (`portal-lib.springVolumes`), never env vars, never in values files.
-- Datasource in the app: host `postgres-rw.portal.svc.cluster.local`, port `5432`, database `foo`; username and password
+- Datasource in the app: host `postgres-rw.persistence.svc.cluster.local`, port `5432`, database `foo`; username and password
   come from the Secret `foo-db` (keys `username`, `password`).
 - **App-side NetworkPolicy:** add `{{ include "portal-lib.networkpolicy" . }}` to a template and set
   `networkPolicy.enabled: true` in values. It denies all ingress to the app's pods except the ingress controller (default:
@@ -54,7 +54,7 @@ Two Secrets with the same password:
 | `pg-foo` | `portal` | `kubernetes.io/basic-auth`: `username=foo`, `password`; label `cnpg.io/reload=true` | CloudNativePG (creates the role) |
 | `foo-db` | `foo` | `username`, `password` | the app |
 
-- **Local:** add to `local/up.sh`, next to the `idp`/`rwx` lines: create the namespace and label it (step 4), then
+- **Local:** add to `local/up.sh`, next to the `idp`/`rwx`/`skills` lines: create the namespace and label it (step 4), then
   `ensure_db_secret foo pg-foo foo foo-db`. Re-running `up.sh` keeps existing passwords. Other app secrets (OAuth client
   secrets and so on) are created there too, like `auth-server-github`.
 - **Production:** seal both with `kubeseal` (controller `sealed-secrets-controller` in `kube-system`) and commit the
@@ -84,13 +84,13 @@ together with how app charts are published (see the portal-lib runbook, "Not don
 ```bash
 scripts/install.sh local                      # or local/up.sh
 helm list -n foo                              # deployed
-kubectl -n portal get database                # postgres-foo, applied
+kubectl -n persistence get database                # postgres-foo, applied
 kubectl -n foo get pods,networkpolicy
 local/db-forward.sh foo                       # connect from the host
 ```
 
 Negative test of the database NetworkPolicy: a pod in a namespace **without** the label (e.g. `default`) must fail to
-connect to `postgres-rw.portal.svc.cluster.local:5432`.
+connect to `postgres-rw.persistence.svc.cluster.local:5432`.
 
 ## 7. If the app is an OIDC client of the auth server
 

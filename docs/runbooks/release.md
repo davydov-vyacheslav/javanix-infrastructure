@@ -1,0 +1,54 @@
+# Release a product
+
+One script releases any product of the portal: it works out the next version and pushes the one thing that starts the
+release, in the right repository. Nobody types a version number or a tag by hand.
+
+```sh
+scripts/release.sh <product> <major|minor|patch> [-n] [-y]
+scripts/release.sh auth-server patch -n     # dry run: print the plan, change nothing
+scripts/release.sh auth-server minor        # asks "Proceed? [y/N]"
+```
+
+`patch` is also accepted as `subminor`. `-y` skips the question, `-n` is the dry run. The repositories are siblings in
+one workspace directory (the parent of this repository); `WORKSPACE=/path scripts/release.sh ...` overrides it.
+
+## Products
+
+| Product | Repository | What the script does | What it starts |
+|---|---|---|---|
+| `auth-server` | `infrastructure` | pushes the annotated tag `auth-server-vX.Y.Z` | `auth-server-publish.yml`: image `ghcr.io/<owner>/auth-server:X.Y.Z` and `X.Y` |
+| `rwx` | `service-rwx` | pushes the annotated tag `vX.Y.Z` | `ci.yml`: image `ghcr.io/<owner>/rwx:X.Y.Z` and `X.Y` |
+| `skills` | `service-skills` | pushes the annotated tag `vX.Y.Z` | `ci.yml`: image `ghcr.io/<owner>/skills:X.Y.Z` and `X.Y`, and the OCI chart `ghcr.io/<owner>/charts/skills:X.Y.Z` |
+| `ui-widgets` | `ui-widgets` | pushes the annotated tag `vX.Y.Z` | `publish.yml`: npm package `@davydov-vyacheslav/widgets@X.Y.Z` on GitHub Packages |
+| `portal-lib` | `infrastructure` | sets `version` in `charts/portal-lib/Chart.yaml`, commits `release(portal-lib): X.Y.Z`, pushes `main` | `portal-lib-publish.yml`: OCI chart `portal-lib:X.Y.Z` |
+
+To add a product, add one `case` branch to `product_config` in `scripts/release.sh` (repository, tag prefix or chart
+file, a line for the plan) and one row here.
+
+## How the next version is computed
+
+- Current version: the highest plain `X.Y.Z` tag with the product's prefix (`portal-lib`: the number in its
+  `Chart.yaml`). Tags of other products and prereleases such as `v0.2.0-rc.1` are ignored, so the prefix is what keeps
+  `auth-server-v*` apart from the `v*` tags of the other repositories. A product with no tag yet starts from `0.0.0`
+  (first `minor` gives `0.1.0`).
+- `major` gives `X+1.0.0`, `minor` gives `X.Y+1.0`, `patch` gives `X.Y.Z+1`. Before 1.0, use `minor` for a breaking change.
+- A prerelease (`-rc.1`) is made by hand: `git tag -a v0.2.0-rc.1 -m ...` and push it. CI publishes it without the `X.Y` tag.
+
+## What the script refuses
+
+The repository must be on `main`, clean, and equal to `origin/main` (the release publishes what is on origin), and the
+tag must not exist locally or on origin. Fix the cause and run it again; nothing is half done, because the only
+changing step comes last.
+
+## Order for a change that crosses products
+
+1. `portal-lib` first, wait for its workflow (Actions tab, package page).
+2. Bump the dependency `version` in `authServer/chart/Chart.yaml` and in `service-rwx/deploy/chart/Chart.yaml`, run `helm dependency update`, commit.
+3. Then `auth-server` and `rwx`. `rwx` needs `@davydov-vyacheslav/widgets` at the version in `frontend/package.json`, so release `ui-widgets` before bumping it there.
+
+## After the first release of a package
+
+GitHub, your profile, Packages, the package, Package settings: set **visibility to Public** (a new package is private,
+and the cluster then fails with `ImagePullBackOff`). For `@davydov-vyacheslav/widgets` instead grant the consuming
+repositories read access (Manage Actions access). The version a deployment runs is set in the environment's values
+(`image.tag: X.Y.Z`); `sha-<7>` and `edge` tags exist for debugging and are never deployed.

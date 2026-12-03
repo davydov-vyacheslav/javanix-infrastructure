@@ -4,12 +4,12 @@
 # Postgres pod restarts. Needs the local cluster (up.sh), which creates one database and role per app.
 #
 # Usage: infrastructure/local/db-forward.sh <app>      e.g. rwx
-#   app is the database name, the role name and the suffix of the role Secret (pg-<app>) in namespace portal.
+#   app is the database name, the role name and the suffix of the role Secret (pg-<app>) in namespace persistence.
 #   Overrides: PORTAL_NAMESPACE, DB_SERVICE, DB_SECRET, DB_LOCAL_PORT.
 set -euo pipefail
 
 app=${1:?usage: db-forward.sh <app> (database and role name, e.g. rwx)}
-NAMESPACE=${PORTAL_NAMESPACE:-portal}
+NAMESPACE=${PORTAL_NAMESPACE:-persistence}
 SERVICE=${DB_SERVICE:-postgres-rw}
 SECRET=${DB_SECRET:-pg-$app}
 PORT=${DB_LOCAL_PORT:-5432}

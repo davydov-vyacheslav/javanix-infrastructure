@@ -8,7 +8,7 @@ The workflows are in `.github/workflows/`. Repository: https://github.com/davydo
 `version` in `charts/portal-lib/Chart.yaml` is the only place a library version is defined. There are no git tags to
 keep in step and no version in the workflow.
 
-- **Release:** bump `version` in `charts/portal-lib/Chart.yaml`, merge to `main`. The workflow `portal-lib-publish` runs
+- **Release:** `scripts/release.sh portal-lib <major|minor|patch>` (see [release.md](release.md)), or by hand: bump `version` in `charts/portal-lib/Chart.yaml`, merge to `main`. The workflow `portal-lib-publish` runs
   on changes under `charts/portal-lib/`, finds that the version is not in the registry and pushes
   `oci://ghcr.io/davydov-vyacheslav/charts/portal-lib`. If the version is already published it does nothing (a notice
   says so), so a change without a bump is never released by accident.
@@ -46,6 +46,31 @@ rwx (`service-rwx`), once the package is public:
    ```
    Then delete `deploy/ci/chart-static.sh` or keep it as the local runner (it calls the same `chart-checks.sh`).
 3. Pin `@main` while the platform is yours alone; use a tag or SHA once other people depend on it.
+
+## Upgrading portal-lib (a new version)
+
+Any change under `charts/portal-lib/` that should reach the apps is a new version. Order matters: the registry copy must
+exist before an OCI consumer can build.
+
+1. Change the templates, update `charts/portal-lib/README.md` and the header comment of the touched template. Prefer
+   additive changes (a new optional value) so existing apps render unchanged; patch for those and fixes, minor for new
+   behaviour, a breaking change needs a minor bump while the version is 0.x and a note in every consumer's PR.
+2. Bump `version` in `charts/portal-lib/Chart.yaml`.
+3. authServer (same repo, `file://`): set the same version in the `portal-lib` dependency of `authServer/chart/Chart.yaml`,
+   then `helm dependency update authServer/chart` (not `build`: it refuses while `Chart.lock` is out of sync) and commit
+   `Chart.yaml` and `Chart.lock` together with the library. Check: `helm lint authServer/chart -f envs/local/auth-server.yaml`.
+   A pin that does not match fails with "can't get a valid version for dependency portal-lib".
+4. Merge to `main`. `portal-lib-publish` pushes the new version; check it with
+   `helm pull oci://ghcr.io/davydov-vyacheslav/charts/portal-lib --version <version>` (no login). No git tags.
+5. Every other app (rwx, new ones): change the pin in its `Chart.yaml`, run `helm dependency update <chart>` and commit
+   `Chart.lock`; the update fails with "not found" until step 4 has run. While the library is not published yet (interim),
+   rwx instead deletes the old `deploy/chart/charts/portal-lib-*.tgz` and runs
+   `deploy/ci/portal-lib-local.sh <path to charts/portal-lib>`; `dependency build` stays red until the publish.
+6. Roll out: `scripts/install.sh <env>` (or `local/up.sh`) for authServer; each app through its own deploy. The library
+   changes the rendered objects, so look at the diff (`helm diff` or `helm template`) of every consumer before applying,
+   for example a NetworkPolicy change is visible only there.
+
+Pins are never ranges: an app moves to a new library version only by a commit of its own.
 
 ## New apps
 
