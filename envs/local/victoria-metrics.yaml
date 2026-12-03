@@ -1,0 +1,10 @@
+# victoria-metrics-single, namespace monitoring. Decision and budget: docs/runbooks/observability-stack.md
+server:
+  fullnameOverride: victoria-metrics
+  retentionPeriod: 15d
+  persistentVolume:
+    enabled: true
+    size: 2Gi
+  resources:
+    requests: {cpu: 50m, memory: 192Mi}
+    limits: {memory: 384Mi}   # was 256Mi: 89% used after cAdvisor and the CNPG operator were added

@@ -1,0 +1,332 @@
+# Grafana Alloy, namespace monitoring: scrapes every pod that has a container port named "management" (the
+# convention of portal-lib's extraPorts) at /actuator/prometheus and remote-writes to VictoriaMetrics; and tails the
+# logs of every pod outside kube-system and monitoring through the Kubernetes API and pushes them to VictoriaLogs.
+# One node: one Alloy pod is enough (no DaemonSet until logs are tailed).
+fullnameOverride: alloy
+controller:
+  type: deployment
+  replicas: 1
+alloy:
+  resources:
+    requests: {cpu: 50m, memory: 96Mi}
+    limits: {memory: 256Mi}
+  configMap:
+    content: |
+      discovery.kubernetes "pods" {
+        role = "pod"
+      }
+
+      discovery.relabel "management" {
+        targets = discovery.kubernetes.pods.targets
+        // keep only pods exposing a container port named management
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_port_name"]
+          regex         = "management"
+          action        = "keep"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_ip", "__meta_kubernetes_pod_container_port_number"]
+          separator     = ":"
+          target_label  = "__address__"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        // the JVM dashboards (Micrometer) select by the "application" label
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+          target_label  = "application"
+        }
+      }
+
+      prometheus.scrape "management" {
+        targets      = discovery.relabel.management.output
+        metrics_path = "/actuator/prometheus"
+        // the app's own "application" tag wins over the pod label (otherwise it is renamed exported_application
+        // and one pod is two series)
+        honor_labels = true
+        forward_to   = [prometheus.relabel.management.receiver]
+      }
+
+      prometheus.relabel "management" {
+        rule {
+          source_labels = ["__name__"]
+          regex         = "up|jvm_memory_.*|jvm_gc_.*|jvm_threads_.*|jvm_info|process_(cpu_usage|uptime_seconds|start_time_seconds|memory_.*|threads)|system_(cpu_usage|cpu_count)|http_server_requests_seconds_.*|hikaricp_connections|hikaricp_connections_(active|idle|max|pending|timeout_total)|logback_events_total"
+          action        = "keep"
+        }
+        forward_to = [prometheus.remote_write.vm.receiver]
+      }
+
+      // CloudNativePG: the exporter on the pod port named "metrics" (pods of a cluster carry cnpg.io/cluster)
+      discovery.relabel "cnpg" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_port_name", "__meta_kubernetes_pod_label_cnpg_io_cluster"]
+          separator     = ";"
+          regex         = "metrics;.+"
+          action        = "keep"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_ip", "__meta_kubernetes_pod_container_port_number"]
+          separator     = ":"
+          target_label  = "__address__"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_cnpg_io_cluster"]
+          target_label  = "cluster"
+        }
+      }
+
+      prometheus.scrape "cnpg" {
+        targets      = discovery.relabel.cnpg.output
+        metrics_path = "/metrics"
+        forward_to   = [prometheus.relabel.cnpg.receiver]
+      }
+
+      prometheus.relabel "cnpg" {
+        rule {
+          source_labels = ["__name__"]
+          regex         = "up|cnpg_collector_up|cnpg_backends_total|cnpg_backends_max_tx_duration_seconds|cnpg_pg_database_size_bytes|cnpg_pg_stat_database_(xact_commit|xact_rollback|deadlocks|blks_hit|blks_read)|cnpg_pg_stat_archiver_failed_count|cnpg_collector_last_available_backup_timestamp|cnpg_pg_settings_setting"
+          action        = "keep"
+        }
+        // of the 270 pg settings keep max_connections only
+        rule {
+          source_labels = ["__name__", "name"]
+          regex         = "cnpg_pg_settings_setting;max_connections"
+          target_label  = "keep_setting"
+          replacement   = "1"
+        }
+        rule {
+          source_labels = ["__name__", "keep_setting"]
+          separator     = ";"
+          regex         = "cnpg_pg_settings_setting;"
+          action        = "drop"
+        }
+        rule {
+          regex  = "keep_setting"
+          action = "labeldrop"
+        }
+        forward_to = [prometheus.remote_write.vm.receiver]
+      }
+
+      // Traefik (k3s ingress, the reverse proxy): the pod port named "metrics"
+      discovery.relabel "traefik" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_label_app_kubernetes_io_name", "__meta_kubernetes_pod_container_port_name"]
+          separator     = ";"
+          regex         = "kube-system;traefik;metrics"
+          action        = "keep"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_ip", "__meta_kubernetes_pod_container_port_number"]
+          separator     = ":"
+          target_label  = "__address__"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+      }
+
+      prometheus.scrape "traefik" {
+        targets      = discovery.relabel.traefik.output
+        metrics_path = "/metrics"
+        forward_to   = [prometheus.relabel.traefik.receiver]
+      }
+
+      prometheus.relabel "traefik" {
+        rule {
+          source_labels = ["__name__"]
+          regex         = "up|traefik_.*"
+          action        = "keep"
+        }
+        forward_to = [prometheus.remote_write.vm.receiver]
+      }
+
+      // CloudNativePG operator (cnpg-system), pod port named "metrics"
+      discovery.relabel "cnpg_operator" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_label_app_kubernetes_io_name", "__meta_kubernetes_pod_container_port_name"]
+          separator     = ";"
+          regex         = "cnpg-system;cloudnative-pg;metrics"
+          action        = "keep"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_ip", "__meta_kubernetes_pod_container_port_number"]
+          separator     = ":"
+          target_label  = "__address__"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+      }
+
+      prometheus.scrape "cnpg_operator" {
+        targets      = discovery.relabel.cnpg_operator.output
+        metrics_path = "/metrics"
+        forward_to   = [prometheus.relabel.cnpg_operator.receiver]
+      }
+
+      prometheus.relabel "cnpg_operator" {
+        rule {
+          source_labels = ["__name__"]
+          regex         = "up|controller_runtime_reconcile_total"
+          action        = "keep"
+        }
+        forward_to = [prometheus.remote_write.vm.receiver]
+      }
+
+      // Rule for every scrape below and above: only the series a dashboard or an alert uses are kept (a
+      // prometheus.relabel "keep" list per job). Add a name there when you start using a new metric.
+      // CPU and memory per pod: the kubelet's cAdvisor endpoint on each node (the ClusterRole has nodes/metrics).
+      // cAdvisor alone emits thousands of series per node.
+      discovery.kubernetes "nodes" {
+        role = "node"
+      }
+
+      discovery.relabel "cadvisor" {
+        targets = discovery.kubernetes.nodes.targets
+        rule {
+          source_labels = ["__meta_kubernetes_node_address_InternalIP"]
+          regex         = "(.+)"
+          replacement   = "$1:10250"
+          target_label  = "__address__"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_node_name"]
+          target_label  = "node"
+        }
+      }
+
+      prometheus.scrape "cadvisor" {
+        targets           = discovery.relabel.cadvisor.output
+        scheme            = "https"
+        metrics_path      = "/metrics/cadvisor"
+        bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+        scrape_interval   = "30s"
+        tls_config {
+          insecure_skip_verify = true
+        }
+        forward_to = [prometheus.relabel.cadvisor.receiver]
+      }
+
+      prometheus.relabel "cadvisor" {
+        rule {
+          source_labels = ["__name__"]
+          regex         = "container_cpu_usage_seconds_total|container_memory_working_set_bytes|container_spec_memory_limit_bytes|container_network_receive_bytes_total|container_network_transmit_bytes_total|machine_memory_bytes|machine_cpu_cores"
+          action        = "keep"
+        }
+        // container-level series only (drops the cgroup roots); machine_* have no pod label and stay
+        rule {
+          source_labels = ["__name__", "pod"]
+          separator     = ";"
+          regex         = "container_.*;"
+          action        = "drop"
+        }
+        forward_to = [prometheus.remote_write.vm.receiver]
+      }
+
+      // CPU and memory of the node itself (kubelet resource endpoint: two series)
+      prometheus.scrape "node_resource" {
+        targets           = discovery.relabel.cadvisor.output
+        scheme            = "https"
+        metrics_path      = "/metrics/resource"
+        bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+        scrape_interval   = "30s"
+        tls_config {
+          insecure_skip_verify = true
+        }
+        forward_to = [prometheus.relabel.node_resource.receiver]
+      }
+
+      prometheus.relabel "node_resource" {
+        rule {
+          source_labels = ["__name__"]
+          regex         = "up|node_cpu_usage_seconds_total|node_memory_working_set_bytes"
+          action        = "keep"
+        }
+        forward_to = [prometheus.remote_write.vm.receiver]
+      }
+
+      prometheus.remote_write "vm" {
+        endpoint {
+          url = "http://victoria-metrics.monitoring.svc.cluster.local:8428/api/v1/write"
+        }
+      }
+
+      discovery.relabel "logs" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          regex         = "kube-system|monitoring"
+          action        = "drop"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        // "app" names the service: the container name, overridden by the app.kubernetes.io/name label when present
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "app"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+          regex         = "(.+)"
+          target_label  = "app"
+        }
+      }
+
+      loki.source.kubernetes "pods" {
+        targets    = discovery.relabel.logs.output
+        forward_to = [loki.process.clean.receiver]
+      }
+
+      // drop blank lines (Spring's banner padding and the like)
+      loki.process "clean" {
+        stage.drop {
+          expression = "^\\s*$"
+        }
+        forward_to = [loki.write.vlogs.receiver]
+      }
+
+      loki.write "vlogs" {
+        endpoint {
+          url = "http://victoria-logs.monitoring.svc.cluster.local:9428/insert/loki/api/v1/push"
+          // JSON lines are unpacked into fields; the message is "message" (ECS, Spring), "msg" (CNPG, Go apps) or
+          // "log.message". Without this VictoriaLogs stores "missing _msg field; see ..." as the message.
+          headers = {"VL-Msg-Field" = "message,msg,log.message"}
+        }
+      }

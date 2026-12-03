@@ -35,3 +35,7 @@ clients:
     registration:
       authorization-grant-types: [client_credentials]
       scopes: [api]
+
+networkPolicy:
+  monitoringNamespaceLabels:
+    kubernetes.io/metadata.name: monitoring

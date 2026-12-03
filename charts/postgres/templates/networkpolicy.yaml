@@ -28,4 +28,14 @@ spec:
       ports:
         - port: 5432
           protocol: TCP
+    {{- if .Values.networkPolicy.monitoringNamespaceLabels }}
+    # the monitoring stack scrapes the exporter (CNPG metrics port)
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.monitoringNamespaceLabels | nindent 14 }}
+      ports:
+        - port: 9187
+          protocol: TCP
+    {{- end }}
 {{- end }}

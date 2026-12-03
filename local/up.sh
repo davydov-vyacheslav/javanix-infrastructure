@@ -34,7 +34,7 @@ kubectl create namespace idp --dry-run=client -o yaml | apply
 # Namespaces must exist (and carry the db-access label that lets them through the Postgres NetworkPolicy) before their
 # Secrets. install.sh labels idp itself; rwx is deployed from its own repo, so it is created and labelled here.
 kubectl create namespace rwx --dry-run=client -o yaml | apply
-kubectl label namespace rwx portal.dev/db-access=true --overwrite >/dev/null
+kubectl label namespace rwx portal.dev/db-access=true portal.dev/idp-client=true --overwrite >/dev/null
 
 # The same generated password goes to the role secret (namespace portal, read by CloudNativePG) and to the
 # application's own secret (its namespace). Kept across runs.

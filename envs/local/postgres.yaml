@@ -3,3 +3,7 @@ databases:
     passwordSecret: pg-idp
   - name: rwx
     passwordSecret: pg-rwx
+
+networkPolicy:
+  monitoringNamespaceLabels:
+    kubernetes.io/metadata.name: monitoring

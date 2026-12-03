@@ -1,0 +1,10 @@
+# victoria-logs-single, namespace monitoring. Decision and budget: docs/runbooks/observability-stack.md
+server:
+  fullnameOverride: victoria-logs
+  retentionPeriod: 7d
+  persistentVolume:
+    enabled: true
+    size: 2Gi
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 256Mi}

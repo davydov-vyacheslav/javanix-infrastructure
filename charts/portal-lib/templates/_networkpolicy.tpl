@@ -4,6 +4,8 @@
   probes come from the node, which is not filtered.
     networkPolicy.ingressControllerNamespaceLabels  labels of the ingress controller's namespace (default kube-system)
                                                     that may reach the app port
+    networkPolicy.appClientsNamespaceLabels         optional: that namespace's pods may also reach the app port (the IdP's
+                                                    server-side clients: token and JWKS calls from other apps)
     networkPolicy.monitoringNamespaceLabels         optional: that namespace may reach the extraPorts (management port)
   extraPorts are never reachable through the ingress controller.
 */}}
@@ -28,6 +30,14 @@ spec:
               {{- toYaml ($np.ingressControllerNamespaceLabels | default (dict "kubernetes.io/metadata.name" "kube-system")) | nindent 14 }}
       ports:
         - port: {{ .Values.containerPort | default 8080 }}
+    {{- if $np.appClientsNamespaceLabels }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml $np.appClientsNamespaceLabels | nindent 14 }}
+      ports:
+        - port: {{ .Values.containerPort | default 8080 }}
+    {{- end }}
     {{- if and $np.monitoringNamespaceLabels .Values.extraPorts }}
     - from:
         - namespaceSelector:

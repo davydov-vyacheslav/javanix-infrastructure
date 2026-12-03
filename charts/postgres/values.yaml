@@ -25,6 +25,9 @@ networkPolicy:
   operatorNamespace: cnpg-system
   # Application namespaces that may connect carry this label set to "true".
   accessLabel: portal.dev/db-access
+  # Namespace that may scrape the exporter on :9187 (set by the environment when a monitoring stack exists), e.g.
+  # kubernetes.io/metadata.name: monitoring
+  monitoringNamespaceLabels: {}
 
 # One entry per application. The chart creates the login role and the database it owns.
 # Adding an entry never touches the existing ones; removing one keeps the data (reclaim policy "retain").

@@ -44,7 +44,7 @@ the name of every object; the container is named after the chart.
 
 Two more templates:
 
-- `portal-lib.networkpolicy` (root context): renders when `networkPolicy.enabled`. Ingress only: the ingress controller's namespace (`networkPolicy.ingressControllerNamespaceLabels`, default kube-system) reaches the app port; `networkPolicy.monitoringNamespaceLabels`, if set, reaches the `extraPorts`. Extra ports are never open to the ingress controller.
+- `portal-lib.networkpolicy` (root context): renders when `networkPolicy.enabled`. Ingress only: the ingress controller's namespace (`networkPolicy.ingressControllerNamespaceLabels`, default kube-system) reaches the app port; `networkPolicy.appClientsNamespaceLabels`, if set, also reaches the app port (other apps calling this one in-cluster, e.g. the IdP's token endpoint); `networkPolicy.monitoringNamespaceLabels`, if set, reaches the `extraPorts`. Extra ports are never open to the ingress controller.
 - Spring convention (`_spring.tpl`): `portal-lib.springEnv` (the pointer to `/config`), `portal-lib.springVolumeMounts` (`/config`, `/secrets`) and `portal-lib.springVolumes`, which projects Secret keys as files named after the Spring property, for `configtree:`. See the header of `_spring.tpl` for the argument shape; authServer and rwx are the examples.
 
 Every pod gets: non-root, read-only root filesystem, no capabilities, `RuntimeDefault` seccomp, no service account
