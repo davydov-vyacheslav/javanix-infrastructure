@@ -1,0 +1,80 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "com.javanix.portal",
+    "module": "javanix-common-testkit",
+    "version": "0.1.1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "files": [
+        {
+          "name": "javanix-common-testkit-0.1.1.jar",
+          "url": "javanix-common-testkit-0.1.1.jar",
+          "size": 28297,
+          "sha512": "fbe66dcabfb75997d47e37a274e67e8f1ca497a4bfce69004d99ecc938486a0788f1d0aaa1166c7d982c40adb9e3159c1096bf735362ec2145f5b7540ba00845",
+          "sha256": "563607345f1c7cbf4d2e1ea118848821cb9afc530c00293e8e99fba21134b36b",
+          "sha1": "aa64ada252d335c42e5ce9c55987cdc5df966a84",
+          "md5": "e8162735e3cb0d621cbc59738dc34664"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "javanix-common-testkit-0.1.1.jar",
+          "url": "javanix-common-testkit-0.1.1.jar",
+          "size": 28297,
+          "sha512": "fbe66dcabfb75997d47e37a274e67e8f1ca497a4bfce69004d99ecc938486a0788f1d0aaa1166c7d982c40adb9e3159c1096bf735362ec2145f5b7540ba00845",
+          "sha256": "563607345f1c7cbf4d2e1ea118848821cb9afc530c00293e8e99fba21134b36b",
+          "sha1": "aa64ada252d335c42e5ce9c55987cdc5df966a84",
+          "md5": "e8162735e3cb0d621cbc59738dc34664"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "javanix-common-testkit-0.1.1-sources.jar",
+          "url": "javanix-common-testkit-0.1.1-sources.jar",
+          "size": 12123,
+          "sha512": "b4743848234235d99e7542556437aca30e7b525dd9d5c5ccab8a13c3db9abb708b2260a7fd265176688a6227c2793a52c33064628a2e424c7f12dc4a69234ca1",
+          "sha256": "213365d5c59b5f652cc1a2a4a9fa0f020669a4f905ff8fcb01cfbe96407cdf9b",
+          "sha1": "d217e8b43f3c40f92c70ea0e6ec33f3fc15acfb2",
+          "md5": "11d2901107a3d87c8cda5536459f904d"
+        }
+      ]
+    }
+  ]
+}
