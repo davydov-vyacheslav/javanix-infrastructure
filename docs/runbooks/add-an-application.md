@@ -101,6 +101,10 @@ local/db-forward.sh foo                       # connect from the host
 Negative test of the database NetworkPolicy: a pod in a namespace **without** the label (e.g. `default`) must fail to
 connect to `postgres-rw.persistence.svc.cluster.local:5432`.
 
+## 6b. A Spring Boot app uses the shared libraries
+
+A new Spring Boot app takes its OIDC login, session security, problem handling and test kit from `javanix-common-identity`, `-web` and `-testkit` instead of copying them from another app: `docs/runbooks/publish-java-libs.md`, "Wiring an app to the libraries". The settings are `portal.auth.idp.*` and `portal.apps-url`, so the chart passes `"prefix" "portal"` to `portal-lib.springAppVolumes`.
+
 ## 7. If the app is an OIDC client of the auth server
 
 Add a client under `clients:` in `envs/<env>/auth-server.yaml` (redirect URIs, optional `secretKey`) and, for a

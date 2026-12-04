@@ -6,9 +6,9 @@ Release and publishing: [docs/runbooks/publish-java-libs.md](../docs/runbooks/pu
 
 | Library | Contains | Tests |
 |---|---|---|
-| `javanix-common-identity` | OIDC client login and the session security of an app: `IdpProperties` (`portal.auth.idp.*`), `PortalProperties` (`portal.*`), the security filter chains (CSRF double-submit, `SESSION` cookie, content security policy, `Referrer-Policy`, the management chain), the sign-in and sign-out handlers, `UserPrincipal`, `ManagementPortGuard`, the security problems (401, 403, `csrf`) | 109 |
+| `javanix-common-identity` | OIDC client login and the session security of an app: `IdpProperties` (`portal.auth.idp.*`), `PortalProperties` (`portal.*`), the security filter chains (CSRF double-submit, `SESSION` cookie, content security policy, `Referrer-Policy`, the management chain), the sign-in and sign-out handlers, `UserPrincipal`, `ManagementPortGuard`, the security problems (401, 403, `csrf`) | 113 |
 | `javanix-common-web` | `Problems` and the exceptions every API maps to a stable `code`, the problem advice, `RequestSizeLimitFilter` (413), the SPA static resources, the `Clock`, and the platform defaults (probes and Prometheus, graceful shutdown, forwarded headers, a 30-day session) | 17 |
-| `javanix-common-testkit` | for test scope: `OidcStub` (a stand-in for the portal IdP), `TestPostgres`, `PortalTestInfra` and `@PortalIntegrationTest`, the `Api` MockMvc DSL, `Parallel`, `PortalArchitectureRules` (the common ArchUnit rules) | 21 |
+| `javanix-common-testkit` | for test scope: `OidcStub` (a stand-in for the portal IdP), `TestPostgres` (PostgreSQL 17 like the platform, overridable), `PortalTestInfra` and `@PortalIntegrationTest`, the `Api` MockMvc DSL, `Parallel`, `PortalArchitectureRules` (the common ArchUnit rules) | 28 |
 
 Not here yet (step 2, after the schema is frozen): the user and credential entities, `AccountService`, the `/me` and
 account controllers, the Flyway tables. The app provides them behind one SPI, `PortalAccounts`.
@@ -85,20 +85,84 @@ test that compares the whole string changes when the app is wired.
 | `<app>.limits.max-body-bytes` | `portal.limits.max-body-bytes` | `PORTAL_LIMITS_MAX_BODY_BYTES` |
 | (hand-written CSP, public matchers) | `portal.security.*` | `PORTAL_SECURITY_*` |
 
-The charts follow in the same step: `portal-lib.springAppVolumes` drops its `prefix` parameter and mounts the secret file as
-`portal.auth.idp.client-secret` (a `portal-lib` version bump, a breaking change), and each app chart's ConfigMap renders
-`portal.auth.idp.*` and `portal.apps-url`. Apps pin the new `portal-lib` and the library versions together.
+The charts follow in the same step, and no `portal-lib` release is needed: `portal-lib.springAppVolumes` already takes the
+prefix as a parameter, so an app chart passes `"prefix" "portal"` (the secret file is then named
+`portal.auth.idp.client-secret`), and its ConfigMap renders `portal.auth.idp.*` and `portal.apps-url`. (Dropping the
+parameter from `portal-lib` altogether is an optional later clean-up, a breaking change of the chart.) The apps pin the
+library versions together.
+
+## The testkit contract (`javanix-common-testkit`, test scope)
+
+`@PortalIntegrationTest` is a full-stack test on a real PostgreSQL, the OIDC stub and MockMvc, with one cached Spring
+context for all test classes. It brings `PortalTestInfra` (the stub, the `portal.auth.idp.*` properties pointing at it and
+the `Api` bean) and `TestPostgres`. What the app adds is its own test users: a type that implements
+`Api.SessionCarrier` (`Cookie cookie()`, the SESSION cookie of a signed-in user, created through the app's own fixtures).
+
+```java
+@Target(TYPE) @Retention(RUNTIME)
+@PortalIntegrationTest
+@Import(TestInfra.class)          // the app's TestUsers (creates and signs in users) and the like
+public @interface IntegrationTest { }
+
+@IntegrationTest
+class SettingsTests {
+    @Autowired Api api;
+    @Autowired TestUsers users;
+
+    @Test void anonymousIsRejected() { api.get("/api/v1/settings").expectProblem(401, "unauthorized"); }
+    @Test void aUserReadsHisSettings() { api.as(users.newUser()).get("/api/v1/settings").expect(200); }
+}
+```
+
+- **A test with a real server** (`webEnvironment = RANDOM_PORT`) that does not use the annotation must import both
+  `PortalTestInfra` and `TestPostgres` itself. Without them `portal.auth.idp.*` is missing and the context fails at startup
+  with an explanation of what to set (the failure analyzer of `javanix-common-identity`).
+- **PostgreSQL image.** `postgres:17-alpine`, the major of the platform. To test against another one set the system property
+  `portal.testkit.postgres-image` (in Gradle: `systemProperty("portal.testkit.postgres-image", "postgres:18-alpine")` in the
+  `test` task) or the environment variable `PORTAL_TESTKIT_POSTGRES_IMAGE`; the property wins, a blank value is ignored.
+- `Api.as(user)` fails at once, with a message, when the user's `cookie()` is `null` (a user that was not created through the
+  app's fixtures).
+- Do not add per-class `@MockBean` or properties to a class that uses the shared context: it creates another context.
+- **ArchUnit is the app's dependency.** The testkit declares it `compileOnly`, so an app that calls `PortalArchitectureRules`
+  has `testImplementation("com.tngtech.archunit:archunit-junit5:1.5.1")` itself (every portal app already does for its
+  `ArchitectureTests`); the same holds for the Spring test starters and `spring-boot-testcontainers`.
+
+### The ArchUnit rules and frozen stores
+
+`PortalArchitectureRules` rules have **fixed descriptions** (`portal: no native queries (...)` and so on), because ArchUnit's
+`FreezingArchRule` keys its store on the description of the rule. A description rendered from the predicates changes with the
+ArchUnit version and with how a class name is written (an early copy of the rules stored `org.mapstruct.Mapper` where a
+later one rendered `@Mapper`), and the frozen violations are silently orphaned. Changing one of these strings is a breaking
+change of the library. An app that already has a frozen store written by its own copy of the rules regenerates it once when
+it switches: delete the files of the old keys under `archunit_store` (and the line in `stored.rules`) and let ArchUnit create
+the new ones (`freeze.store.default.allowStoreCreation=true` in the test `archunit.properties`). An empty store needs nothing.
+
+## Release notes
+
+### 0.1.1 (`javanix-common-identity` and `javanix-common-testkit`; `javanix-common-web` is unchanged)
+
+- identity: a failure analyzer explains a missing or invalid `portal.auth.idp.*` (the properties, the chart values, the
+  environment variables, and `@PortalIntegrationTest`/`PortalTestInfra` for tests) instead of the generic binding error.
+- testkit: `TestPostgres` uses PostgreSQL 17, the platform's major (it was 18), and can be overridden; `Api.as(user)` explains a
+  user without a session; the `PortalArchitectureRules` descriptions are fixed text (stable frozen-store keys); the contract is
+  written down above.
+- web: a stray duplicate of `PortalDefaultsEnvironmentPostProcessor.java` outside `src/main/java` was removed from the sources.
+  It was never compiled, so the published jar does not change and no new version is needed.
+
+### 0.1.0
+
+The first release: the security core, the web basics, the testkit.
 
 ## Build and test
 
 ```
 cd shared
-./gradlew build                      # all three, with tests (no Docker needed)
+./gradlew build                      # all three, with tests (no Docker: the Postgres container is for apps' tests)
 ./gradlew :javanix-common-web:test
 ./gradlew publish -PpagesDir=/tmp/maven -Pversion=0.1.0     # a local repository laid out like the Pages site
 ```
 
-Each library has its own version in its `gradle.properties` (`0.1.0-SNAPSHOT` until released); CI sets it from the tag with
+Each library is versioned by its own release tag (`javanix-common-<name>-vX.Y.Z`): CI builds and publishes with `-Pversion` taken from the tag. The `gradle.properties` of a module holds only the placeholder `0.0.0-SNAPSHOT` for local builds and is never edited for a release. An app that uses `includeBuild` for co-development gets the library from the included build whatever version it pins.
 `-Pversion`. Co-development with an app, without publishing:
 `includeBuild("../infrastructure/shared")` in the app's `settings.gradle.kts` (never committed; the app's Docker and CI
 builds use the published version). Gradle substitutes the modules `com.javanix.portal:javanix-common-*` by itself.

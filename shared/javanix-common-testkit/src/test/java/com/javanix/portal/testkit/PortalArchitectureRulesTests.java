@@ -1,5 +1,6 @@
 package com.javanix.portal.testkit;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -44,7 +45,7 @@ class PortalArchitectureRulesTests {
 
     @Test
     void aNativeQueryThroughTheEntityManagerIsCaught() {
-        assertThatThrownBy(() -> PortalArchitectureRules.noHandWrittenJdbc().check(bad)).hasMessageContaining("native query");
+        assertThatThrownBy(() -> PortalArchitectureRules.noHandWrittenJdbc().check(bad)).hasMessageContaining("createNativeQuery");
         assertThatCode(() -> PortalArchitectureRules.noHandWrittenJdbc().check(good)).doesNotThrowAnyException();
     }
 
@@ -61,5 +62,25 @@ class PortalArchitectureRulesTests {
                 .isInstanceOf(AssertionError.class);
         assertThatCode(() -> PortalArchitectureRules.sharedCodeDoesNotDependOnFeatureModules(GOOD, BAD).check(both))
                 .doesNotThrowAnyException();
+    }
+
+    @Test
+    void everyRuleHasAFixedDescriptionBecauseFrozenStoresKeyOnIt() {
+        assertThat(PortalArchitectureRules.noNativeQueries().getDescription())
+                .isEqualTo("portal: no native queries (@Query with nativeQuery = true)");
+        assertThat(PortalArchitectureRules.noHandWrittenJdbc().getDescription())
+                .isEqualTo("portal: no hand-written JDBC and no native queries through the entity manager");
+        assertThat(PortalArchitectureRules.interfacesHaveMoreThanOneImplementation("a.b").getDescription())
+                .isEqualTo("portal: an interface has more than one implementation or is provided by the framework");
+        assertThat(PortalArchitectureRules.moduleRootClassesAreUsedByAnotherModule("a.b").getDescription())
+                .isEqualTo("portal: a module root class is used by another module");
+        assertThat(PortalArchitectureRules.sharedCodeDoesNotDependOnFeatureModules("a.c", "a.b").getDescription())
+                .isEqualTo("portal: shared code does not depend on feature modules");
+        assertThat(PortalArchitectureRules.timeComesFromAClock().getDescription())
+                .isEqualTo("portal: time comes from a Clock (no parameterless now())");
+        assertThat(PortalArchitectureRules.constructorInjectionOnly().getDescription())
+                .isEqualTo("portal: constructor injection only");
+        assertThat(PortalArchitectureRules.noStandardStreams().getDescription())
+                .isEqualTo("portal: no standard streams");
     }
 }

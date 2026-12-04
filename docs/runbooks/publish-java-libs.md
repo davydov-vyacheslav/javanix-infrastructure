@@ -10,7 +10,7 @@ https://davydov-vyacheslav.github.io/javanix-infrastructure/maven
 
 Anyone can read it without credentials. The only credential involved is the workflow's own `GITHUB_TOKEN`.
 
-## First release (once)
+## First release (once; done on 2026-12-04: the three libraries are at 0.1.0 and the site is live)
 
 The branch `gh-pages` does not exist until the first publish, and GitHub Pages can only be switched on for a branch that
 exists. So:
@@ -36,6 +36,25 @@ exists. So:
 
 If the workflow fails: the Actions log says which step; the tag can be removed (`git push origin :refs/tags/<tag>` and
 `git tag -d <tag>`) and made again after the fix, because nothing was published before the last step.
+
+## Release 0.1.1 (the fixes found by the skills pilot)
+
+What changed and why: [shared/README.md, Release notes](../../shared/README.md). Which libraries to tag: **identity and testkit**.
+`javanix-common-web` is unchanged (the stray file that was removed from its sources was never compiled, the jar is identical), so it
+stays at 0.1.0.
+
+```
+# on main, clean tree, CI of shared/ green
+scripts/release.sh javanix-common-identity patch -n     # dry run: 0.1.0 -> 0.1.1
+scripts/release.sh javanix-common-identity patch
+scripts/release.sh javanix-common-testkit patch
+```
+
+Check the two new versions in `maven-metadata.xml` on the site, then bump the pins of the wired apps: `javanix-common-identity` and
+`javanix-common-testkit` to 0.1.1 in their `libs.versions.toml` (the web library stays at 0.1.0). Two visible effects in an app after
+the bump: its Testcontainers tests run on PostgreSQL 17 (the platform's major; an app that wants another image sets
+`portal.testkit.postgres-image`), and a frozen ArchUnit store written by an app's own copy of the rules must be regenerated once
+(see [shared/README.md](../../shared/README.md), "The ArchUnit rules and frozen stores"; an empty store needs nothing).
 
 ## Every later release
 
@@ -65,6 +84,27 @@ includeBuild("../infrastructure/shared")
 ```
 Gradle substitutes `com.javanix.portal:javanix-common-*` by the projects of that build whatever version the app asks for (tried:
 an app resolved all three from the included build with an empty Maven repository).
+
+## Wiring an app to the libraries (recipe proved on service-skills, 2026-12-04)
+
+The pilot was `service-skills` (change `shared-libraries` in its `docs/openspec/changes/`). In order:
+
+1. **Gradle.** In `backend/gradle/libs.versions.toml` pin the three versions exactly (`javanix-common-identity`, `-web`, `-testkit`) and the libraries; in `build.gradle.kts` add the repository
+   `maven { url = uri("https://davydov-vyacheslav.github.io/javanix-infrastructure/maven"); content { includeGroup("com.javanix.portal") } }`,
+   `implementation(libs.javanix.common.identity)`, `implementation(libs.javanix.common.web)` and `testImplementation(libs.javanix.common.testkit)`. The app keeps its own Spring starters (the libraries declare Spring `compileOnly`).
+2. **Delete the copies** the libraries own: the security package (properties, security configuration, handlers, principal, management-port guard), the user service and success handler, the identity exceptions and `ExternalProfile`, the identity problem advice, and in `common` the exceptions, `Problems`, `ProblemAdvice`, `Violation`, `ApiMapping`, the request size filter, the SPA resources config and the clock bean. Imports become `com.javanix.portal.identity.*` and `com.javanix.portal.web.*`.
+3. **The one SPI.** Make the account service implement `com.javanix.portal.identity.PortalAccounts` (`UUID loginOrCreate(ExternalProfile, String signUpLocale)`); keep its `@Retryable` and `@Transactional`. `CurrentUserProvider` reads `com.javanix.portal.identity.UserPrincipal`. Nothing else of the app changes.
+4. **Properties.** `<app>.auth.idp.*` becomes `portal.auth.idp.*`, `<app>.portal.apps-url` becomes `portal.apps-url`, `<app>.limits.max-body-bytes` becomes `portal.limits.max-body-bytes`; what differed per app is `portal.security.public-get` and `portal.security.csp.<directive>` (or a `PortalSecurityCustomizer` bean). The platform defaults (probes, Prometheus, graceful shutdown, forwarded headers, problem details, 30-day session) come from the library's lowest-precedence property source: remove them from `application.yaml`. Keep `spring.application.name` and the `build-info` import (the metric tags use them).
+5. **Chart.** In the ConfigMap template render `portal:` with `auth.idp.*` and `apps-url` instead of the app's key; in the workload `portal-lib.springAppVolumes` gets `"prefix" "portal"` (the secret file is `portal.auth.idp.client-secret`); `image-smoke.sh` and the local `.env.example` use `PORTAL_AUTH_IDP_*`. No `portal-lib` change or release is needed: the prefix is already a parameter.
+6. **Tests.** Delete the tests of the deleted classes (their twins are in the libraries). The app's `@IntegrationTest` becomes `@PortalIntegrationTest` plus `@Import(<the app's TestInfra>)`, and `TestInfra` keeps only the app's fixtures (the test users); the test user type implements `Api.SessionCarrier` (a public `cookie()`). A test that starts its own context imports `PortalTestInfra` and `TestPostgres`. `ArchitectureTests` calls `PortalArchitectureRules`.
+7. **Verify**: `./gradlew test`; `./gradlew bootJar` (runs `processAot`); `docker build` (the libraries come from the public URL, no credentials); the app's `image-smoke.sh`; then compare the observable behaviour of the image with the old one (the policy header byte for byte, cookies, problem codes, the logout JSON, the 413).
+
+Gotchas found:
+
+- Boot applies `server.servlet.session.cookie.*` only through an embedded server, so the library sets the cookie explicitly; do not set those properties in the app.
+- (Fixed in 0.1.1: the startup failure now explains the missing properties and what to import.) A test class that built its context from the old `TestInfra` alone (for example a management-port test with a real server) now needs `PortalTestInfra` as well, or the IdP properties are missing and the context fails with a bind error.
+- The serialized session principal is a new class (`com.javanix.portal.identity.UserPrincipal`): sessions written by the earlier build are unreadable. Harmless before the first deploy.
+- `scripts/check-shared-copies.sh` treats an app whose `libs.versions.toml` names `javanix-common-*` as wired (reported as LIBRARY) and takes the first app that still has a copy as the reference.
 
 ## How the artifacts are verified
 

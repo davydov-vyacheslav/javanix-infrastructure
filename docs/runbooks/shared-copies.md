@@ -27,3 +27,8 @@ When it fails:
 4. A `STALE` note means a difference disappeared: remove its line.
 
 It is not wired into CI yet (it needs the three repositories checked out); run it before pushing a change to a shared file.
+
+## After an app is wired to the libraries
+
+An app whose `backend/gradle/libs.versions.toml` names `javanix-common-*` has deleted its copies: the script reports them as `LIBRARY` and takes the first app that still has a copy as the reference (order skills, pinmap, rwx). Allow-list lines are keyed by the file and the repo and fingerprint the diff against the current reference, so they are regenerated with `--update` (after reading the diff with `-v`) when the reference changes. The check ends when every app is wired.
+

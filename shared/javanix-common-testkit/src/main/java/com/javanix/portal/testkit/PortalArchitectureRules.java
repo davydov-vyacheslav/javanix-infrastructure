@@ -29,6 +29,22 @@ import java.time.temporal.Temporal;
  */
 public final class PortalArchitectureRules {
 
+    /*
+     * The descriptions are fixed text on purpose. ArchUnit's FreezingArchRule keys its store on the description, and a
+     * description rendered from the rule's predicates changes with the ArchUnit version and with how a class name is
+     * written, which silently orphans the frozen violations. Changing one of these strings is a breaking change of the
+     * library: every app with a frozen store would have to regenerate it.
+     */
+    public static final String NO_NATIVE_QUERIES = "portal: no native queries (@Query with nativeQuery = true)";
+    public static final String NO_HAND_WRITTEN_JDBC = "portal: no hand-written JDBC and no native queries through the entity manager";
+    public static final String INTERFACES_HAVE_MORE_THAN_ONE_IMPLEMENTATION =
+            "portal: an interface has more than one implementation or is provided by the framework";
+    public static final String MODULE_ROOT_CLASSES_ARE_USED = "portal: a module root class is used by another module";
+    public static final String SHARED_CODE_DOES_NOT_DEPEND_ON_FEATURES = "portal: shared code does not depend on feature modules";
+    public static final String TIME_COMES_FROM_A_CLOCK = "portal: time comes from a Clock (no parameterless now())";
+    public static final String CONSTRUCTOR_INJECTION_ONLY = "portal: constructor injection only";
+    public static final String NO_STANDARD_STREAMS = "portal: no standard streams";
+
     private static final String QUERY = "org.springframework.data.jpa.repository.Query";
     private static final String REPOSITORY = "org.springframework.data.repository.Repository";
     private static final String MAPPER = "org.mapstruct.Mapper";
@@ -38,7 +54,7 @@ public final class PortalArchitectureRules {
 
     /** JPA derived queries, JPQL, {@code @Lock} and {@code @Modifying} cover what we need; raw SQL stays in Flyway. */
     public static ArchRule noNativeQueries() {
-        return methods().that().areAnnotatedWith(QUERY).should(notNative()).allowEmptyShould(true);
+        return methods().that().areAnnotatedWith(QUERY).should(notNative()).allowEmptyShould(true).as(NO_NATIVE_QUERIES);
     }
 
     /** No hand-written JDBC and no native query through the entity manager in main code. */
@@ -46,7 +62,8 @@ public final class PortalArchitectureRules {
         return noClasses().should().dependOnClassesThat().haveFullyQualifiedName("org.springframework.jdbc.core.JdbcTemplate")
                 .orShould().dependOnClassesThat().haveFullyQualifiedName("org.springframework.jdbc.core.simple.JdbcClient")
                 .orShould().callMethodWhere(DescribedPredicate.describe("creates a native query", call ->
-                        call.getName().equals("createNativeQuery")));
+                        call.getName().equals("createNativeQuery")))
+                .as(NO_HAND_WRITTEN_JDBC);
     }
 
     /**
@@ -60,7 +77,7 @@ public final class PortalArchitectureRules {
                 .and().resideOutsideOfPackage(basePackage + ".api..")
                 .and().areNotAssignableTo(REPOSITORY)
                 .and().areNotAnnotatedWith(MAPPER)
-                .should(notHaveExactlyOneImplementation());
+                .should(notHaveExactlyOneImplementation()).as(INTERFACES_HAVE_MORE_THAN_ONE_IMPLEMENTATION);
     }
 
     /** The module root is the published API: a top-level class there that nothing outside the module uses belongs in a sub-package. */
@@ -68,28 +85,30 @@ public final class PortalArchitectureRules {
         return classes().that().resideInAnyPackage(modulePackages)
                 .and().areTopLevelClasses()
                 .and().haveSimpleNameNotEndingWith("package-info")
-                .should(beUsedOutsideItsModule()).allowEmptyShould(true);
+                .should(beUsedOutsideItsModule()).allowEmptyShould(true).as(MODULE_ROOT_CLASSES_ARE_USED);
     }
 
     /** Shared code must not know the feature modules. */
     public static ArchRule sharedCodeDoesNotDependOnFeatureModules(String sharedPackage, String... modulePackages) {
         return noClasses().that().resideInAPackage(sharedPackage + "..")
-                .should().dependOnClassesThat().resideInAnyPackage(withSubpackages(modulePackages));
+                .should().dependOnClassesThat().resideInAnyPackage(withSubpackages(modulePackages))
+                .as(SHARED_CODE_DOES_NOT_DEPEND_ON_FEATURES);
     }
 
     /** Dates and times are pinned by a Clock: {@code now()} without a parameter cannot be tested. */
     public static ArchRule timeComesFromAClock() {
         return noClasses().should().callMethodWhere(DescribedPredicate.describe("is a parameterless now()", call ->
                 call.getName().equals("now") && call.getTarget().getRawParameterTypes().isEmpty()
-                        && call.getTargetOwner().isAssignableTo(Temporal.class)));
+                        && call.getTargetOwner().isAssignableTo(Temporal.class)))
+                .as(TIME_COMES_FROM_A_CLOCK);
     }
 
     public static ArchRule constructorInjectionOnly() {
-        return GeneralCodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION;
+        return GeneralCodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION.as(CONSTRUCTOR_INJECTION_ONLY);
     }
 
     public static ArchRule noStandardStreams() {
-        return GeneralCodingRules.NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS;
+        return GeneralCodingRules.NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS.as(NO_STANDARD_STREAMS);
     }
 
     private static String[] withSubpackages(String[] packages) {

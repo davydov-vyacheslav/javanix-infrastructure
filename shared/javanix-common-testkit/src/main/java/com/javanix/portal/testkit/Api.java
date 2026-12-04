@@ -46,8 +46,22 @@ public class Api {
         this.headers = headers;
     }
 
+    /**
+     * Calls as this user. The user type of the app implements {@link SessionCarrier}; its {@code cookie()} is the SESSION
+     * cookie of a signed-in session, so a user that has no session yet (not created through the app's test fixtures) is
+     * a test setup mistake and fails here with that message, not later as a mysterious 401.
+     */
     public Api as(SessionCarrier user) {
-        return withCookie(user.cookie());
+        if (user == null) {
+            throw new IllegalArgumentException("Api.as(null): pass a test user created by the app's test fixtures");
+        }
+        var cookie = user.cookie();
+        if (cookie == null) {
+            throw new IllegalArgumentException("SessionCarrier.cookie() returned null: " + user
+                    + " has no session. Create the user through the app's test fixtures (the TestUsers of the app), which "
+                    + "signs it in and keeps the SESSION cookie.");
+        }
+        return withCookie(cookie);
     }
 
     public Api withCookie(Cookie cookie) {

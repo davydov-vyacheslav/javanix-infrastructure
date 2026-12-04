@@ -65,6 +65,17 @@ class ApiTests {
     }
 
     @Test
+    void aUserWithoutASessionFailsWithAnExplanation() {
+        Api.SessionCarrier nobody = () -> null;
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> api.as(nobody))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("cookie() returned null").hasMessageContaining("test fixtures");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> api.as(null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Api.as(null)");
+    }
+
+    @Test
     void noCsrfSendsNoTokenAndGetNeverDoes() {
         assertThat(api.noCsrf().put("/thing", "{}").expect(200).<String>json("$.csrf")).isEqualTo("null");
     }
