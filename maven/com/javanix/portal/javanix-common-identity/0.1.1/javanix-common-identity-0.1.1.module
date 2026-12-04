@@ -1,0 +1,80 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "com.javanix.portal",
+    "module": "javanix-common-identity",
+    "version": "0.1.1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "files": [
+        {
+          "name": "javanix-common-identity-0.1.1.jar",
+          "url": "javanix-common-identity-0.1.1.jar",
+          "size": 38776,
+          "sha512": "cacb29de559ae43f1f763fec7ac28aa004f2f55fc2b58b29902b20ddfbc5ea0c2e4a1681a4b15de9b63c3fbc32209521203bb2bedf214acc4c5d8700bd9a2280",
+          "sha256": "5160b73b2c166723955d329321fde4119728371faea5bb5702d0a140ad7338fc",
+          "sha1": "52bdf23a8d9b1253b346beed8aea48417940f0d4",
+          "md5": "ca1e908f673b8fd45a3445d389e1d100"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 25,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "javanix-common-identity-0.1.1.jar",
+          "url": "javanix-common-identity-0.1.1.jar",
+          "size": 38776,
+          "sha512": "cacb29de559ae43f1f763fec7ac28aa004f2f55fc2b58b29902b20ddfbc5ea0c2e4a1681a4b15de9b63c3fbc32209521203bb2bedf214acc4c5d8700bd9a2280",
+          "sha256": "5160b73b2c166723955d329321fde4119728371faea5bb5702d0a140ad7338fc",
+          "sha1": "52bdf23a8d9b1253b346beed8aea48417940f0d4",
+          "md5": "ca1e908f673b8fd45a3445d389e1d100"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "javanix-common-identity-0.1.1-sources.jar",
+          "url": "javanix-common-identity-0.1.1-sources.jar",
+          "size": 22133,
+          "sha512": "4e78b222b6e80efb91f26e6f3073cc9307889d1afdbe49f3e908da5bfd3721041c7e96afeb40f74f7ecec469da8f2249638dd07ed9d3e4ebf6de80d6a8e3e06b",
+          "sha256": "a0a7da5402bfba743954119ca9be7e73141c27caa75054eb46950d7d6223469c",
+          "sha1": "5fa113a791c523cf32189c5c7a4285d8c5db2595",
+          "md5": "03a785330cb92c5b3ab86a120553d37a"
+        }
+      ]
+    }
+  ]
+}
