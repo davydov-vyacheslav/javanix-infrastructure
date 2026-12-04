@@ -3,7 +3,8 @@
 #
 #   scripts/release.sh <product> <major|minor|patch> [-y] [-n]
 #
-#   product   auth-server | rwx | skills | ui-widgets | portal-lib   (see "Products" below to add one)
+#   product   auth-server | rwx | skills | pinmap | ui-widgets | portal-lib |
+#             javanix-common-identity | javanix-common-web | javanix-common-testkit   (see "Products" below to add one)
 #   type      major: X+1.0.0   minor: X.Y+1.0   patch (alias: subminor): X.Y.Z+1
 #   -n        dry run: print the plan, change nothing
 #   -y        do not ask for confirmation
@@ -27,13 +28,20 @@ product_config() {
     auth-server) repo=infrastructure; kind=tag;   prefix='auth-server-v'; what='image ghcr.io/<owner>/auth-server' ;;
     rwx)         repo=service-rwx;    kind=tag;   prefix='v';             what='image ghcr.io/<owner>/rwx (and the chart once DV7 exists)' ;;
     skills)      repo=service-skills; kind=tag;   prefix='v';             what='image ghcr.io/<owner>/skills and the chart ghcr.io/<owner>/charts/skills' ;;
+    pinmap)      repo=service-pinmap; kind=tag;   prefix='v';             what='images ghcr.io/<owner>/pinmap and pinmap-tools and the chart ghcr.io/<owner>/charts/pinmap' ;;
     ui-widgets)  repo=ui-widgets;     kind=tag;   prefix='v';             what='npm package @davydov-vyacheslav/widgets on GitHub Packages' ;;
+    javanix-common-identity) repo=infrastructure; kind=tag; prefix='javanix-common-identity-v'
+                 what='Maven artifact com.javanix.portal:javanix-common-identity on the GitHub Pages repository (publish-java-libs.yml)' ;;
+    javanix-common-web)      repo=infrastructure; kind=tag; prefix='javanix-common-web-v'
+                 what='Maven artifact com.javanix.portal:javanix-common-web on the GitHub Pages repository (publish-java-libs.yml)' ;;
+    javanix-common-testkit)  repo=infrastructure; kind=tag; prefix='javanix-common-testkit-v'
+                 what='Maven artifact com.javanix.portal:javanix-common-testkit on the GitHub Pages repository (publish-java-libs.yml)' ;;
     portal-lib)  repo=infrastructure; kind=chart; file='charts/portal-lib/Chart.yaml'
                  what='OCI chart ghcr.io/<owner>/charts/portal-lib (published by portal-lib-publish.yml on the merge)' ;;
     *) return 1 ;;
   esac
 }
-PRODUCTS="auth-server rwx skills ui-widgets portal-lib"
+PRODUCTS="auth-server rwx skills pinmap ui-widgets portal-lib javanix-common-identity javanix-common-web javanix-common-testkit"
 
 usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit "${1:-2}"; }
 die() { echo "error: $*" >&2; exit 1; }

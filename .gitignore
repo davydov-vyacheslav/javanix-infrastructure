@@ -38,3 +38,8 @@ build/
 # packaged chart dependencies (Chart.lock is committed)
 **/chart/charts/*.tgz
 
+
+### Gradle (shared/ Java libraries) ###
+shared/.gradle/
+shared/**/build/
+shared/.kotlin/

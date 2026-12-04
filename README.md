@@ -18,7 +18,8 @@ observability) is not built yet; see [TODO.md](TODO.md).
 | [`charts/portal-lib/`](charts/portal-lib/README.md) | Library chart shared by all app charts: hardened Deployment, Service, Ingress, NetworkPolicy, Spring config and secret mounting. Published to GHCR as an OCI chart. |
 | [`charts/postgres/`](charts/postgres) | CloudNativePG cluster, with one database and one login role per app, and its NetworkPolicy. |
 | [`envs/`](envs) | Per-environment values (`envs/<env>/`). |
-| [`scripts/`](scripts) | `install.sh <env>`: the platform with plain Helm, in order. Used locally and later in production. `release.sh <product> <major\|minor\|patch>`: next version and the tag that releases a product ([runbook](docs/runbooks/release.md)). |
+| [`shared/`](shared/README.md) | The shared Java libraries of the portal apps, one per purpose (`javanix-common-identity`, `-web`, `-testkit`), published as a static Maven repository on GitHub Pages ([runbook](docs/runbooks/publish-java-libs.md)). |
+| [`scripts/`](scripts) | `install.sh <env>`: the platform with plain Helm, in order. Used locally and later in production. `release.sh <product> <major\|minor\|patch>`: next version and the tag that releases a product ([runbook](docs/runbooks/release.md)). `check-shared-copies.sh`: guard against drift of the code copied in the three apps ([runbook](docs/runbooks/shared-copies.md)). |
 | [`local/`](local) | Local environment scripts: k3d cluster, local secrets, database forward. |
 | [`docs/`](docs) | [Architecture diagrams](docs/architecture/README.md) (C4) and [runbooks](docs/runbooks/README.md). |
 | [`.github/`](.github) | CI: chart checks, security scans, portal-lib publishing, a reusable chart workflow for app repos. |

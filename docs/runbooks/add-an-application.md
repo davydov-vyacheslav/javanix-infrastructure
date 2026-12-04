@@ -54,12 +54,21 @@ Two Secrets with the same password:
 | `pg-foo` | `portal` | `kubernetes.io/basic-auth`: `username=foo`, `password`; label `cnpg.io/reload=true` | CloudNativePG (creates the role) |
 | `foo-db` | `foo` | `username`, `password` | the app |
 
-- **Local:** add to `local/up.sh`, next to the `idp`/`rwx`/`skills` lines: create the namespace and label it (step 4), then
+- **Local:** add to `local/up.sh`, next to the `idp`/`rwx`/`skills`/`pinmap` lines: create the namespace and label it (step 4), then
   `ensure_db_secret foo pg-foo foo foo-db`. Re-running `up.sh` keeps existing passwords. Other app secrets (OAuth client
   secrets and so on) are created there too, like `auth-server-github`.
 - **Production:** seal both with `kubeseal` (controller `sealed-secrets-controller` in `kube-system`) and commit the
   SealedSecrets. Where they live and how they are applied before `install.sh` is **not decided yet** (nothing is sealed
   so far, `kubeseal` is unverified); decide that before the first production app.
+
+### Dashboards
+
+Grafana (`envs/local/dashboards/`) hard-codes two things per app: the database list `datname=~"idp|rwx|skills|pinmap"` in
+`portal-overview.json` (2 places) and `cnpg.json` (4 places), and one health tile in the Health row of
+`portal-overview.json` (`max(up{application="foo"})`; keep the row at 24 columns). Everything else is generic: Alloy scrapes
+any pod with a container port named `management` and sets `application` from `app.kubernetes.io/name`, the JVM and Hikari
+panels group by `application`, the memory-against-limit panel groups by workload, and the logs dashboard fills its `app`
+list from the logs.
 
 ## 4. The namespace
 

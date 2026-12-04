@@ -1,0 +1,9 @@
+[versions]
+# The Spring Boot baseline the libraries are built and tested against. Consumers keep their own Boot: every Spring
+# dependency is compileOnly, so nothing of Boot is forced on an app. Apps on a different Boot must be tested (see the runbook).
+spring-boot = "4.2.0"
+archunit = "1.5.1"
+
+[libraries]
+spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }

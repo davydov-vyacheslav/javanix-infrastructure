@@ -1,0 +1,9 @@
+# Intended differences of the shared copies, checked by scripts/check-shared-copies.sh.
+# Format: <File> <repo> <fingerprint of the normalised diff>   # reason. A changed difference changes the fingerprint and fails the check.
+# Regenerate the fingerprints with: scripts/check-shared-copies.sh --update  (review the diff with -v first).
+
+SecurityConfig service-pinmap 90b395762a4bc7b3   # pinmap only: public reads (the map needs the city data, a shared project is read by its token, no session), and the CSP opens blob: images and worker-src/child-src blob: for MapLibre (skills has no map, worker or blob); the rest of the policy, Referrer-Policy, the logged OAuth code whitelist and the cookie Max-Age are the same
+SecurityConfig service-rwx a9698e2423d11fcf   # rwx: cover and TMDb image hosts in img-src and, because the service worker fetches the covers, also in connect-src; worker-src and manifest-src for the PWA; no /api/v1/info endpoint
+Problems service-rwx ed8a05302865ace9   # rwx names the data source of a problem (withSource)
+ProblemAdvice service-pinmap db5b0b919fbe6875   # pinmap only: RuleViolationException (409/422 with a code) and the 503 timeout of the public city queries; skills has its own LimitReachedException (422) instead
+ProblemAdvice service-rwx 25d987239ccd43d5   # rwx GoneException and DuplicateException

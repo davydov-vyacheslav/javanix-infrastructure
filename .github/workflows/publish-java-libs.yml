@@ -1,0 +1,85 @@
+name: publish-java-libs
+
+# Publishes one shared Java library to the static Maven repository on the GitHub Pages of this repository when a tag
+# javanix-common-<name>-vX.Y.Z is pushed (scripts/release.sh makes the tag). The repository is the folder maven/ of the
+# branch gh-pages; earlier versions stay, and a version is never overwritten. Consumers add
+# https://<owner>.github.io/<repository>/maven to their repositories: no credentials are needed to read it.
+# The only credential here is the workflow's own GITHUB_TOKEN (contents: write, for the push to gh-pages).
+on:
+  push:
+    tags: ['javanix-common-*-v*']
+
+permissions:
+  contents: write
+
+# one publisher at a time: two tags pushed together queue instead of racing for gh-pages
+concurrency:
+  group: publish-java-libs
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+      - name: Library and version from the tag
+        id: tag
+        run: shared/scripts/resolve-tag.sh "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
+      - name: The tag must be on main
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "::error::the tag $GITHUB_REF_NAME is not on main"; exit 1; }
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+      - name: Build and test the library
+        working-directory: shared
+        run: ./gradlew ":${{ steps.tag.outputs.library }}:build" --no-daemon -Pversion="${{ steps.tag.outputs.version }}"
+      - name: Get the gh-pages branch (an orphan one on the first release)
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          echo "AUTH_HEADER=AUTHORIZATION: basic $auth" >> "$GITHUB_ENV"
+          remote="https://github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$remote" gh-pages >/dev/null 2>&1; then
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" clone --branch gh-pages --single-branch "$remote" pages
+          else
+            git init -q -b gh-pages pages
+            git -C pages remote add origin "$remote"
+          fi
+          git -C pages config user.name "github-actions[bot]"
+          git -C pages config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: A published version is immutable
+        run: |
+          dir="pages/maven/com/javanix/portal/${{ steps.tag.outputs.library }}/${{ steps.tag.outputs.version }}"
+          if [ -e "$dir" ]; then
+            echo "::error::${{ steps.tag.outputs.library }} ${{ steps.tag.outputs.version }} is already published; release a new version"
+            exit 1
+          fi
+      - name: Publish into the checked-out repository
+        working-directory: shared
+        run: |
+          ./gradlew ":${{ steps.tag.outputs.library }}:publish" --no-daemon \
+            -PpagesDir="$GITHUB_WORKSPACE/pages/maven" -Pversion="${{ steps.tag.outputs.version }}"
+      - name: Index page
+        run: shared/scripts/pages-index.sh pages
+      - name: Commit and push (retry when another release pushed first)
+        run: |
+          cd pages
+          git add -A
+          git commit -q -m "${{ steps.tag.outputs.library }} ${{ steps.tag.outputs.version }}"
+          for _ in 1 2 3; do
+            if git -c "http.https://github.com/.extraheader=$AUTH_HEADER" push origin HEAD:gh-pages; then
+              exit 0
+            fi
+            git -c "http.https://github.com/.extraheader=$AUTH_HEADER" pull --rebase origin gh-pages
+          done
+          echo "::error::could not push gh-pages"
+          exit 1

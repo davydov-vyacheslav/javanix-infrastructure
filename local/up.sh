@@ -38,6 +38,9 @@ kubectl label namespace rwx portal.dev/db-access=true portal.dev/idp-client=true
 # Skill Tree (service-skills): same, namespace skills.
 kubectl create namespace skills --dry-run=client -o yaml | apply
 kubectl label namespace skills portal.dev/db-access=true portal.dev/idp-client=true --overwrite >/dev/null
+# Pin-map (service-pinmap): same, namespace pinmap.
+kubectl create namespace pinmap --dry-run=client -o yaml | apply
+kubectl label namespace pinmap portal.dev/db-access=true portal.dev/idp-client=true --overwrite >/dev/null
 
 # The same generated password goes to the role secret (namespace persistence, read by CloudNativePG) and to the
 # application's own secret (its namespace). Kept across runs.
@@ -54,6 +57,7 @@ ensure_db_secret() { # <role> <role secret in persistence> <app namespace> <app 
 ensure_db_secret idp pg-idp idp auth-server-db
 ensure_db_secret rwx pg-rwx rwx rwx-db
 ensure_db_secret skills pg-skills skills skills-db
+ensure_db_secret pinmap pg-pinmap pinmap pinmap-db
 
 kubectl -n idp create secret generic auth-server-github \
   --from-literal=client-id="${GITHUB_CLIENT_ID:-placeholder-id}" \
@@ -71,9 +75,15 @@ skill_secret=$(kubectl -n skills get secret skills-oidc -o jsonpath='{.data.clie
 [[ -n "$skill_secret" ]] || skill_secret=$(openssl rand -hex 24)
 kubectl -n skills create secret generic skills-oidc \
   --from-literal=client-secret="$skill_secret" --dry-run=client -o yaml | apply
+# Pin-map's OIDC client secret, same scheme (read for a bootRun on the host:
+#   kubectl -n pinmap get secret pinmap-oidc -o jsonpath='{.data.client-secret}' | base64 -d )
+pinmap_secret=$(kubectl -n pinmap get secret pinmap-oidc -o jsonpath='{.data.client-secret}' 2>/dev/null | base64 -d || true)
+[[ -n "$pinmap_secret" ]] || pinmap_secret=$(openssl rand -hex 24)
+kubectl -n pinmap create secret generic pinmap-oidc \
+  --from-literal=client-secret="$pinmap_secret" --dry-run=client -o yaml | apply
 kubectl -n idp create secret generic auth-server-clients \
   --from-literal=m2m='{noop}m2m-secret' --from-literal=rwx="{noop}$rwx_secret" \
-  --from-literal=skills="{noop}$skill_secret" --dry-run=client -o yaml | apply
+  --from-literal=skills="{noop}$skill_secret" --from-literal=pinmap="{noop}$pinmap_secret" --dry-run=client -o yaml | apply
 
 # --- auth server image (before the release, so the pod can pull it) -----------------------------------------------------
 docker build -t localhost:5001/auth-server:dev "$ROOT/authServer"

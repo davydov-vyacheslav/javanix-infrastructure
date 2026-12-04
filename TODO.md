@@ -17,6 +17,8 @@ Nothing observes the cluster yet. Apps emit, the platform collects; this item de
 - [ ] Alerts (to be discussed with the owner before building: what pages, where notifications go, thresholds): CNPG backup age and failed backups, certificate expiry, IdP down (probe `/.well-known/openid-configuration`), pod restarts/OOM, disk of the node and the Postgres volume.
 - [ ] RWX JVM footprint (found 2026-12-03 on the dashboards): the pod holds about 440 MiB (limit 768 MiB, request 512 MiB) with only about 70 MiB of heap in use. Its only flag is `-XX:MaxRAMPercentage=70`; nothing bounds code cache, metaspace, GC or thread stacks. The IdP, tuned with `-Xmx96m`, SerialGC, `TieredStopAtLevel=1` and code cache/metaspace caps (see `authServer/Dockerfile`), sits at about 140 MiB. Recommend to proj-rwx a bounded flag set (target about 200 to 250 MiB, e.g. `-Xmx` 128 to 192m, a lower-footprint GC, caps on metaspace and code cache), measured under its real load; then lower its memory request/limit. RWX lives in its own repo.
 - [ ] Install: add the stack to `scripts/install.sh` (before the apps), with its own namespace and the labels above; keep it out of `local` k3d by default if it is too heavy.
+- [ ] (2026-12-04, pin-map) The tiles nginx and the tiles and GeoNames Jobs of pin-map emit no metrics: they are visible only as logs through Alloy (`app` is the pod's `app.kubernetes.io/name`) and in the generic CPU and memory by workload panels. Pin-map's JVM series (`application="pinmap"`) are covered by the existing scrape and keep-list; the overview has a health tile and the database panels include `pinmap`. Decide later whether the tiles nginx needs a metrics endpoint (its request volume is visible at Traefik per service).
+- [ ] (2026-12-04, pin-map) Memory budget on the dashboards: pin-map's pod is provisional (request 288Mi, limit 352Mi, the skills numbers); read it on "Memory vs its limit" after the first rehearsal and fix the numbers; then re-check the node total on "Node memory".
 - [ ] Document the contract in `docs/` (what an app must emit, what the platform provides) so proj-rwx and proj-skill follow it.
 
 - [x] (local k3d, 2026-12-03) Storage on the overview dashboard: row "Storage (disk of the node)" (node disk used gauge and free bytes, disk over time, data size of PostgreSQL / VictoriaMetrics / VictoriaLogs); Alloy scrapes `kubelet_volume_stats_{used,available,capacity}_bytes` (kubelet `/metrics`, 60 s) and the stores' own `vm_*` / `vl_*` size and disk series. Caveat found: with `local-path` every PVC is a directory on the node disk, so Kubernetes reports the same used/capacity (the whole node file system) for all PVCs; the panels are labelled that way.
@@ -33,4 +35,65 @@ portal-lib 0.1.0 has no knobs that proj-rwx needs; proj-rwx runs on a fallback u
 - [x] (done in 0.2.0) `strategy` (Recreate vs RollingUpdate): proj-rwx wants Recreate (one replica, Phase 10 scheduler and the in-memory rate limiter cannot overlap); today it gets the library's RollingUpdate.
 - [x] (done in 0.2.0, per-probe `path`) Separate startup/readiness/liveness paths (`/actuator/health/liveness`, `/readiness`); today one `probes.path` serves all three.
 - [ ] Publish portal-lib as an OCI chart (the workflow publishes whatever `version` is in `charts/portal-lib/Chart.yaml` on merge to main; first release and making the package public: `docs/runbooks/publish-portal-lib-and-wire-ci.md`) (`oci://ghcr.io/davydov-vyacheslav/charts`); proj-rwx builds the dependency from a local tarball (`deploy/ci/portal-lib-local.sh`) until then.
-- [ ] Shared backend security code (decided 2026-12-03: later, after the first deploy of skills): `IdpProperties`, `ManagementPortGuard`, `PortalProperties` (and the `ShortLivedAuthorizationRequestRepository`, cookie and CSRF setup) are copies in `service-rwx` and `service-skills` (8, 13 and 12 differing lines after renaming). Extract into one small versioned library published to GitHub Packages once both apps run in production, so a fix such as a PKCE change lands once. Until then change both repos in the same step.
+- [ ] Shared backend security code (decided 2026-12-03: later, after the first deploy of skills): see "Shared components (decided 2026-12-04)" below; until then `scripts/check-shared-copies.sh` guards the copies.
+- [ ] Central performance and load tests (decided 2026-12-03): one harness for all portal apps (rwx, skills, the auth server) instead of per-app footprint scripts. The per-app harnesses were removed from `service-skills` (`deploy/local/footprint`, `deploy/local/diag`, `docs/footprint.md`). What was measured and decided stays in the chart values: skills request 288Mi and limit 352Mi (soak median 267 MB, highest 269 MB, arm64 k3d, public endpoints and a seeded tree); rwx 320Mi and 448Mi. To redo there: RSS idle and after load on a documented dataset, amd64 on the real node size (8 GB), signed-in traffic (cookies `SESSION` and `XSRF-TOKEN`), and a re-measure after a Boot or JDK upgrade.
+
+## Pin-map (added 2026-12-04, change `portal-integration` in `service-pinmap`)
+
+- [x] (local, 2026-12-04) Wired like skills: IdP client `pinmap` (`envs/local/auth-server.yaml`, hosts `pinmap.localhost`), namespace `pinmap` with `portal.dev/db-access` and `portal.dev/idp-client`, database `pinmap` (`pg-pinmap`), secrets `pinmap-db` and `pinmap-oidc` and the `auth-server-clients` key in `local/up.sh`, `apps.json` entry and icon, `release.sh pinmap`. Rendered with `helm template` (postgres and auth-server charts); `up.sh` itself not run.
+- [ ] Production for pinmap: `envs/prod` entries (client with `{bcrypt}` secret, database `pinmap`), sealed secrets `pg-pinmap`, `pinmap-db`, `pinmap-oidc`, namespace labels, `apps.json` entry, DNS and certificate for the host and its `/tiles` path.
+- [ ] Memory budget: pin-map starts with the skills numbers (request 288Mi, limit 352Mi); measure and re-check that rwx, skills, pinmap, the IdP, Postgres and monitoring fit the 8 GB node together.
+- [ ] The tiles nginx with a PVC (`pinmap-tiles`) and the GeoNames and tiles Jobs live in pin-map's own chart, not here. The platform needs: a default `StorageClass` for the PVC, egress from the namespace `pinmap` to the Protomaps build host and `download.geonames.org`, and the Ingress passing `Range` and not compressing `.pmtiles`. The Postgres image stays the standard one (no PostGIS; owner decision 2026-12-04).
+
+## Database locale (found 2026-12-04 by pinmap)
+
+- [ ] The databases of the CNPG cluster are created with `LC_COLLATE=C` and `LC_CTYPE=C`, so `lower()`, `upper()`, `ILIKE` and sorting do not understand non-ASCII letters (Cyrillic city names were not found). pinmap works around it in its GeoNames loader with the ICU collation `und-x-icu` (`lower(x COLLATE "und-x-icu")`). Decide whether new databases should be created with a UTF-8 locale (`localeCollate` and `localeCType` of the CNPG `Database` resource, for example `C.UTF-8` or `en_US.UTF-8`); it cannot be changed for an existing database without recreating it, and it must be chosen before the first production deploy.
+
+## Shared components (decided 2026-12-04)
+
+Decision on where the Java library lives and how it is published (the folder `shared/javanix-common-java-library` of this repository, tags with a product prefix, a static Maven repository on GitHub Pages): `docs/decisions/shared-java-library.md`.
+
+Analysis of what to extract from the three apps (skills, pinmap, rwx), measured with diff after renaming. Decision: agreed by the owner, the extraction is **after the first deploy of skills**; before that the copies are aligned and guarded by `scripts/check-shared-copies.sh` ([runbook](docs/runbooks/shared-copies.md)), which also lists the intended differences in `scripts/shared-copies.allow`.
+
+Why not now: a library costs a one-person owner a release flow (one fix becomes: fix, release, bump the version in three repositories, three CI runs), a GitHub Packages token for Gradle in CI, in the Docker build (as a build secret) and locally, and a breaking change lands in three apps at once. Code that has never run in production would be frozen into a shared artifact. The case for it is drift that already happened, in the security code, in both directions.
+
+Evidence (2026-12-04): identity and security core about 1150 lines, skills and pinmap 96% identical, rwx 88%; about 880 lines of identity and security tests exist three times; `OidcStub` is 100% identical.
+
+### Backend (Java, Spring Boot 4)
+
+| What | Verdict | Home and notes |
+|---|---|---|
+| Security core: `IdpProperties`, `PortalProperties`, `ManagementPortGuard`, `ShortLivedAuthorizationRequestRepository`, `ProblemSecurityHandlers`, `UserPrincipal`, `SecurityConfig` (a base with hooks for the CSP image hosts and the public matchers), cookie and CSRF | extract after the first deploy of skills (step 1) | Starter `portal-spring` in its own repository, Gradle, published to GitHub Packages. Fixed property prefix `portal.auth.idp.*` and `portal.portal.*` instead of `{app}.auth.idp.*`: a breaking change of chart values, env names and `image-smoke.sh`, done in one step with a bump of portal-lib (the `prefix` parameter of `springAppVolumes` goes away) |
+| Identity layer: `IdpUserService`, `LoginSuccessHandler`, `UserEntity`, `CredentialEntity`, repositories, `AccountService`, `MeController`, `PortalController`, `IdentityConfig` | extract after step 1 (step 2), when the schema is frozen | Same starter; needs `@EntityScan`; the Flyway tables `users` and `credentials` stay in the apps while `V001` may still be edited in place |
+| `common`: `Problems`, `ProblemAdvice` (a base the app extends), `Violation`, exceptions, `ApiMapping`; observability setup | extract with step 1 | Same starter |
+| Tests of identity and security, the test kit (`OidcStub`, `TestPostgres`, `IntegrationTest`), the generic ArchUnit rules | move with the code | Test artifact of the starter; the biggest maintenance saving |
+| `AccountExportContributor`, `CurrentUserProvider`, settings, `TestUsers`, `TestInfra`, `LoginPage`, `REVIEW_LESSONS.md` | keep copied | App-specific; common rules go into one portal document |
+| Flyway DDL of `users`, `credentials`, `user_settings`, `SPRING_SESSION` | keep copied until the schema is frozen | Reconsider after the first deploy |
+| Gradle build files, version catalogs, OpenAPI generator and AOT config | keep copied | A convention plugin would cost a release flow for about 120 lines; align the versions instead |
+
+Open prerequisites: rwx runs Spring Boot 4.1.2 and Modulith 2.1.2, skills and pinmap 4.2.0 and 2.2.0; the starter needs one version, so rwx moves to 4.2.0 and 2.2.0 first (not done on 2026-12-04, deliberately: it is a change of its own with its own tests). After connecting each app check `bootJar` (AOT) and `image-smoke.sh`.
+
+### UI (React, widgets)
+
+| What | Verdict | Home and notes |
+|---|---|---|
+| `Dialog`, `ConfirmDialog`, `inertOutside`, `Avatar`, `Link` | extract after the first deploy | `@davydov-vyacheslav/widgets` 0.3.0 (release with `scripts/release.sh ui-widgets`); skills and pinmap are identical, rwx has its own `ConfirmDialog` |
+| API client with the CSRF header and the 401 hook | extract after the first deploy | widgets (`createApiClient`); the CSRF handling in one place |
+| Export and delete account block of the Settings page | decide after the first deploy | widgets `AccountDataSection` with props (export URL, `onDelete`) if the three screens stay the same |
+| i18n texts, problem-to-message mapping, theme tokens, `LoginPage`, `useMe` and `useSignOut`, vite, tsconfig and eslint configs, test setup | keep copied | App-specific or too small; configs are a template, not a package |
+
+### Deployment
+
+| What | Verdict | Home and notes |
+|---|---|---|
+| Reusable `app-ci.yml` (backend, frontend, image, smoke, chart publish; inputs: name, title, description), `version.sh`, `version-test.sh`, `image-smoke.sh` | extract after the first deploy | `.github/workflows/` here, like `chart-static.yml`, tagged `v1` (calling it by `@main` would move all three apps at once); wait for the fixed property prefix |
+| `values.schema.json` and the IdP block of `configmap.yaml` | extract with the starter | portal-lib, after the prefix change, bump portal-lib |
+| `docs/infra-contract.md` (three diverging copies) | one document here after the first deploy | Apps link to it and keep only what is specific |
+| Dockerfile (jlink recipe), `chart-checks.sh`, tools image, tiles and GeoNames Jobs | keep copied | jlink modules and checks depend on the app; move the rwx JVM flags after its own measurement (see Observability) |
+
+### Done on 2026-12-04 (before pushing pinmap)
+
+- `scripts/check-shared-copies.sh` and `scripts/shared-copies.allow` written; the runbook is `docs/runbooks/shared-copies.md`.
+- Aligned: rwx `PortalProperties` (host required, no user info), rwx `ManagementPortGuard` (fails when the image runs with AOT and no management port is set; new test), rwx `UserPrincipal` and `IdpUserService` (the session keeps only the raw ID token string, as skills; a round-trip test; existing rwx sessions are invalidated by the new serialised form, rwx is not deployed yet), rwx `SecurityConfig` (import order, helper placement and comments, no behaviour change), `ProblemAdvice` of skills and rwx (handlers for `ConstraintViolationException` and `HandlerMethodValidationException`, as in pinmap, with tests).
+- rwx `ci.yml`: actions pinned by SHA, tag-on-main check, fork-safe condition for the widgets token, reusable `chart-static` workflow (see `service-rwx/.github/workflows/ci.yml`).
+- Left as intended differences (reasons in the allow-list): the CSP image hosts and the missing `/api/v1/info` in rwx, `withSource`, `GoneException` and `DuplicateException` in rwx, the public reads and `RuleViolationException` in pinmap.

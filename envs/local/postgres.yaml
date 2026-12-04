@@ -5,6 +5,8 @@ databases:
     passwordSecret: pg-rwx
   - name: skills
     passwordSecret: pg-skills
+  - name: pinmap
+    passwordSecret: pg-pinmap
 
 networkPolicy:
   monitoringNamespaceLabels:
