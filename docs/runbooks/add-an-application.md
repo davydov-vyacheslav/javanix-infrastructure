@@ -23,8 +23,10 @@ dependencies:
   `networkPolicy.enabled: true` in values. It denies all ingress to the app's pods except the ingress controller (default:
   namespace `kube-system`, Traefik on k3s) on the app port, and optionally a monitoring namespace on `extraPorts`
   (`networkPolicy.monitoringNamespaceLabels`). Egress stays open. The auth server uses it (`networkPolicy.enabled: true`).
-- Chart in the app's own repo: use `uses: davydov-vyacheslav/javanix-infrastructure/.github/workflows/chart-static.yml@main`
-  in its CI; it also refuses `Secret`, `StatefulSet`, `CronJob` and `PersistentVolumeClaim` (the platform owns them).
+- CI of the app's own repo: a caller of the portal's reusable `app-ci.yml` (backend, frontend, OpenAPI lint, image with a smoke
+  test, chart checks, chart publish on a tag): copy the 30-line `ci.yml` of `service-skills` and set the inputs, see
+  [app-ci.md](app-ci.md). Its chart check (`chart-static.yml`) refuses `Secret`, `StatefulSet`, `CronJob` and
+  `PersistentVolumeClaim` (the platform owns them) unless the app passes its own `chart-forbidden-kinds`.
 
 ## 2. The database and the Postgres NetworkPolicy
 

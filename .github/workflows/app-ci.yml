@@ -1,0 +1,452 @@
+name: app-ci
+
+# Reusable CI of a portal app: backend, frontend, OpenAPI lint, the image (build, smoke test, push), the chart
+# (static checks, OCI publish on a release tag) and an optional ops image. An app's own ci.yml is a caller (about 30
+# lines): triggers, concurrency, and one `uses:` with these inputs. Guide, inputs and the order of pushing:
+# docs/runbooks/app-ci.md in the infrastructure repository.
+#
+#   jobs:
+#     ci:
+#       permissions: {contents: read, packages: write, pull-requests: read}   # the cap of the called jobs
+#       uses: davydov-vyacheslav/javanix-infrastructure/.github/workflows/app-ci.yml@main
+#       with: {app: skills, title: Skill Tree, description: "..."}
+#
+# The called jobs ask for less than the cap (read-only by default; packages: write only in image, tools-image and
+# release). The portal's shared scripts (scripts/ci) come from this repository at `portal-ref`, which must name the same
+# ref as the `uses:` line (main now; the same tag or SHA once pinned). The token is the caller's own github.token: no
+# secret is passed in. Pull requests from forks get no token jobs (frontend, image).
+on:
+  workflow_call:
+    inputs:
+      app:
+        type: string
+        required: true
+        description: app name; the image is ghcr.io/<owner>/<app>, the chart <app>, the smoke test names its database after it
+      title:
+        type: string
+        required: true
+        description: OCI image title
+      description:
+        type: string
+        required: true
+        description: OCI image description
+      backend-dir:
+        type: string
+        default: backend
+        description: Gradle project; empty means no backend job
+      java-version:
+        type: string
+        default: '25'
+      frontend-dir:
+        type: string
+        default: frontend
+        description: npm project; empty means no frontend job
+      node-version-file:
+        type: string
+        default: frontend/.node-version
+        description: used by the frontend and the openapi jobs
+      openapi-spec:
+        type: string
+        default: api/openapi.yaml
+        description: contract to lint; empty means no openapi job
+      openapi-config:
+        type: string
+        default: api/redocly.yaml
+      redocly-version:
+        type: string
+        default: '2.78.0'
+      dockerfile:
+        type: string
+        default: deploy/Dockerfile
+      docker-context:
+        type: string
+        default: '.'
+      npm-token:
+        type: boolean
+        default: true
+        description: pass the GitHub Packages token to the docker build as the BuildKit secret npm_token (the frontend needs the widgets package)
+      smoke:
+        type: boolean
+        default: true
+        description: run scripts/ci/image-smoke.sh on the built image before it is pushed
+      smoke-prop-prefix:
+        type: string
+        default: PORTAL
+        description: prefix of the IdP environment variables the smoke test sets (PORTAL for the shared libraries)
+      chart-dir:
+        type: string
+        default: deploy/chart
+      chart-values:
+        type: string
+        default: deploy/chart/ci/values-ci.yaml
+      chart-extra-check:
+        type: string
+        default: deploy/ci/chart-checks.sh
+        description: the app's own chart check, run last by chart-static; empty means none
+      chart-forbidden-kinds:
+        type: string
+        default: 'StatefulSet|CronJob|PersistentVolumeClaim|Secret'
+        description: egrep alternation of kinds the chart must not render
+      chart-paths:
+        type: string
+        default: |
+          deploy/**
+          backend/**
+          frontend/**
+          api/**
+          .github/workflows/ci.yml
+        description: one path pattern per line; the static chart job runs on a branch or pull request only when one of them changed (tags always run it)
+      publish-chart:
+        type: boolean
+        default: true
+        description: on a release tag push the chart as oci://ghcr.io/<owner>/charts/<app>:<version>
+      tools-dir:
+        type: string
+        default: ''
+        description: directory of an optional ops image (built with the same version, pushed as <app>-tools); empty means none
+      tools-description:
+        type: string
+        default: ''
+      tools-shellcheck:
+        type: string
+        default: 'deploy/tools/*.sh deploy/ci/*.sh'
+        description: shell globs the tools job shellchecks
+      tools-test-script:
+        type: string
+        default: ''
+        description: script that tests the ops scripts, run by the tools job
+      tools-shellcheck-severity:
+        type: string
+        default: warning
+        description: lowest shellcheck severity that fails the tools job (error, warning, info, style)
+      portal-ref:
+        type: string
+        default: main
+        description: ref of the infrastructure repository the shared scripts are taken from (keep equal to the ref of the uses line)
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    if: ${{ inputs.backend-dir != '' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.backend-dir }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java-version }}
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+      - run: ./gradlew test
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: failure()
+        with:
+          name: backend-test-reports
+          path: ${{ inputs.backend-dir }}/build/reports/tests
+
+  frontend:
+    # PRs from forks get a read-only token without packages access, so npm ci of the GitHub Packages
+    # dependency (widgets) can fail there. Skip the job for forks; the static chart checks do not need the token.
+    # The same condition belongs on any job that installs the package. Maintainers run a fork's PR from a branch in the repository.
+    if: ${{ inputs.frontend-dir != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    # packages: read for the widgets package on GitHub Packages (the package grants the repository Actions access)
+    permissions:
+      contents: read
+      packages: read
+    defaults:
+      run:
+        working-directory: ${{ inputs.frontend-dir }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: ${{ inputs.node-version-file }}
+          cache: npm
+          cache-dependency-path: ${{ inputs.frontend-dir }}/package-lock.json
+      # the frontend's .npmrc carries legacy-peer-deps and the scope registry; the token comes from the job's own token
+      - run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test -- --run
+      - run: npm run build
+
+  openapi:
+    if: ${{ inputs.openapi-spec != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: ${{ inputs.node-version-file }}
+      - run: npx --yes "@redocly/cli@$REDOCLY_VERSION" lint "$SPEC" --config "$CONFIG"
+        env:
+          REDOCLY_VERSION: ${{ inputs.redocly-version }}
+          SPEC: ${{ inputs.openapi-spec }}
+          CONFIG: ${{ inputs.openapi-config }}
+
+  image:
+    # needs the token for the widgets package (build secret); skipped for fork PRs together with frontend
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    needs: [backend, frontend, openapi]
+    runs-on: ubuntu-latest
+    # pull requests build only; packages: write is needed for the push on main and tags
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUSH: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+      # a release tag must point at a commit of main; a tag on a branch would publish unreviewed code
+      - name: Release tag is on main
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          git fetch --quiet origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::tag $GITHUB_REF_NAME is not on main"; exit 1; }
+      # the portal's shared CI scripts, moved out of the workspace so that they are not part of the docker context
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: davydov-vyacheslav/javanix-infrastructure
+          ref: ${{ inputs.portal-ref }}
+          path: .portal-ci
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+      - run: |
+          mv .portal-ci/scripts/ci "$RUNNER_TEMP/portal-ci"
+          rm -rf .portal-ci
+          echo "PORTAL_CI=$RUNNER_TEMP/portal-ci" >> "$GITHUB_ENV"
+      - run: sh "$PORTAL_CI/version-test.sh"
+      - id: version
+        run: echo "value=$(sh "$PORTAL_CI/version.sh")" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: env.PUSH == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ inputs.app }}
+          # no latest
+          tags: |
+            type=edge,branch=main
+            type=sha,format=short,enable=${{ github.ref == 'refs/heads/main' }}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+          # title, description and version are set here because the defaults
+          # (repository description, tag name) or the base image's values would win
+          labels: |
+            org.opencontainers.image.title=${{ inputs.title }}
+            org.opencontainers.image.description=${{ inputs.description }}
+            org.opencontainers.image.version=${{ steps.version.outputs.value }}
+      # with the smoke test the image is built once and loaded, tested, and the same image is pushed afterwards;
+      # without it the build pushes directly (pull requests never push)
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ inputs.docker-context }}
+          file: ${{ inputs.dockerfile }}
+          platforms: linux/amd64
+          load: ${{ inputs.smoke }}
+          push: ${{ !inputs.smoke && env.PUSH == 'true' }}
+          tags: ${{ inputs.smoke && format('{0}:smoke', inputs.app) || steps.meta.outputs.tags }}
+          build-args: |
+            APP_VERSION=${{ steps.version.outputs.value }}
+            GIT_SHA=${{ github.sha }}
+          secrets: ${{ inputs.npm-token && format('npm_token={0}', github.token) || '' }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      # starts its own Postgres; checks readiness and metrics on 8081, the OIDC redirect and the public endpoints
+      - name: Image smoke test
+        if: inputs.smoke
+        env:
+          SMOKE_APP: ${{ inputs.app }}
+          SMOKE_PROP_PREFIX: ${{ inputs.smoke-prop-prefix }}
+          IMAGE: ${{ inputs.app }}:smoke
+        run: sh "$PORTAL_CI/image-smoke.sh" "$IMAGE"
+      # phase 9: image scan (Trivy) goes here, before the push
+      # the pushed image is the smoke-tested one (retagged and pushed, not rebuilt), so the digest is the tested one
+      - name: Push the smoke-tested image
+        if: inputs.smoke && env.PUSH == 'true'
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          LOCAL: ${{ inputs.app }}:smoke
+        run: |
+          for t in $TAGS; do
+            docker tag "$LOCAL" "$t"
+            docker push "$t"
+          done
+
+  # the ops image of the app (the Jobs of its chart), same version as the app; its scripts are shellchecked and tested
+  tools-image:
+    if: ${{ inputs.tools-dir != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUSH: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: davydov-vyacheslav/javanix-infrastructure
+          ref: ${{ inputs.portal-ref }}
+          path: .portal-ci
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+      - run: |
+          mv .portal-ci/scripts/ci "$RUNNER_TEMP/portal-ci"
+          rm -rf .portal-ci
+          echo "PORTAL_CI=$RUNNER_TEMP/portal-ci" >> "$GITHUB_ENV"
+      - id: version
+        run: echo "value=$(sh "$PORTAL_CI/version.sh")" >> "$GITHUB_OUTPUT"
+      - name: Shellcheck and tests of the ops scripts
+        env:
+          GLOBS: ${{ inputs.tools-shellcheck }}
+          SEVERITY: ${{ inputs.tools-shellcheck-severity }}
+          TEST_SCRIPT: ${{ inputs.tools-test-script }}
+        run: |
+          # the globs are expanded on purpose
+          # shellcheck disable=SC2086
+          shellcheck -S "$SEVERITY" -x --source-path=SCRIPTDIR $GLOBS
+          if [ -n "$TEST_SCRIPT" ]; then sh "$TEST_SCRIPT"; fi
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: env.PUSH == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ inputs.app }}-tools
+          tags: |
+            type=edge,branch=main
+            type=sha,format=short,enable=${{ github.ref == 'refs/heads/main' }}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+          labels: |
+            org.opencontainers.image.title=${{ inputs.title }} tools
+            org.opencontainers.image.description=${{ inputs.tools-description }}
+            org.opencontainers.image.version=${{ steps.version.outputs.value }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ inputs.tools-dir }}
+          platforms: linux/amd64
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=tools
+          cache-to: type=gha,mode=max,scope=tools
+
+  # the static job runs only when something the chart renders or ships changed; tags always run it,
+  # so the filter (which has no base to diff against on a tag) is skipped there
+  changes:
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      chart: ${{ steps.filter.outputs.chart }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - id: filters
+        env:
+          PATHS: ${{ inputs.chart-paths }}
+        run: |
+          {
+            echo "yaml<<FILTERS_EOF"
+            echo "chart:"
+            printf '%s\n' "$PATHS" | while IFS= read -r p; do
+              if [ -n "$p" ]; then printf "  - '%s'\n" "$p"; fi
+            done
+            echo "FILTERS_EOF"
+          } >> "$GITHUB_OUTPUT"
+      - id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: ${{ steps.filters.outputs.yaml }}
+
+  # lint, render and schema checks only (the platform's reusable workflow, plus the chart's own check);
+  # runtime proof is the owner's k3d rehearsal. @main is a moving ref: pin to a tag or sha once the portal tags one,
+  # and keep it equal to the ref of the app-ci.yml call (portal-ref).
+  static:
+    needs: [changes, backend, frontend]
+    # !cancelled() keeps the job eligible when changes is skipped on a tag; the results are checked explicitly
+    # (frontend is skipped for fork PRs, backend or frontend when an app has none; the static checks do not need either)
+    if: >-
+      ${{ !cancelled() && !contains(needs.*.result, 'failure')
+      && (startsWith(github.ref, 'refs/tags/') || needs.changes.outputs.chart == 'true') }}
+    permissions:
+      contents: read
+    # the owner's own repository: deliberately left on @main (not pinned to a SHA)
+    uses: davydov-vyacheslav/javanix-infrastructure/.github/workflows/chart-static.yml@main
+    with:
+      chart: ${{ inputs.chart-dir }}
+      values: ${{ inputs.chart-values }}
+      extra-check: ${{ inputs.chart-extra-check }}
+      forbidden-kinds: ${{ inputs.chart-forbidden-kinds }}
+
+  # a tag vX.Y.Z publishes the chart as oci://ghcr.io/<owner>/charts/<app>:X.Y.Z next to the image of the same version
+  release:
+    if: >-
+      ${{ inputs.publish-chart && startsWith(github.ref, 'refs/tags/v') && !cancelled()
+      && needs.image.result == 'success' && (needs.tools-image.result == 'success' || needs.tools-image.result == 'skipped')
+      && needs.static.result == 'success' }}
+    needs: [image, tools-image, static]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: davydov-vyacheslav/javanix-infrastructure
+          ref: ${{ inputs.portal-ref }}
+          path: .portal-ci
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+      - run: |
+          mv .portal-ci/scripts/ci "$RUNNER_TEMP/portal-ci"
+          rm -rf .portal-ci
+          echo "PORTAL_CI=$RUNNER_TEMP/portal-ci" >> "$GITHUB_ENV"
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.2
+      - id: version
+        run: echo "value=$(sh "$PORTAL_CI/version.sh")" >> "$GITHUB_OUTPUT"
+      - run: helm dependency build "$CHART"
+        env:
+          CHART: ${{ inputs.chart-dir }}
+      - run: helm package "$CHART" --version "$VERSION" --app-version "$VERSION" --destination "$RUNNER_TEMP"
+        env:
+          CHART: ${{ inputs.chart-dir }}
+          VERSION: ${{ steps.version.outputs.value }}
+      - run: echo "$GITHUB_TOKEN" | helm registry login ghcr.io -u "$ACTOR" --password-stdin
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+      - run: helm push "$RUNNER_TEMP/$APP-$VERSION.tgz" "oci://ghcr.io/$OWNER/charts"
+        env:
+          APP: ${{ inputs.app }}
+          VERSION: ${{ steps.version.outputs.value }}
+          OWNER: ${{ github.repository_owner }}

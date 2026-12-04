@@ -17,9 +17,9 @@ one workspace directory (the parent of this repository); `WORKSPACE=/path script
 | Product | Repository | What the script does | What it starts |
 |---|---|---|---|
 | `auth-server` | `infrastructure` | pushes the annotated tag `auth-server-vX.Y.Z` | `auth-server-publish.yml`: image `ghcr.io/<owner>/auth-server:X.Y.Z` and `X.Y` |
-| `rwx` | `service-rwx` | pushes the annotated tag `vX.Y.Z` | `ci.yml`: image `ghcr.io/<owner>/rwx:X.Y.Z` and `X.Y` |
-| `pinmap` | `service-pinmap` | pushes the annotated tag `vX.Y.Z` | `ci.yml`: images `ghcr.io/<owner>/pinmap:X.Y.Z` and `pinmap-tools:X.Y.Z`, and the OCI chart `ghcr.io/<owner>/charts/pinmap:X.Y.Z` |
-| `skills` | `service-skills` | pushes the annotated tag `vX.Y.Z` | `ci.yml`: image `ghcr.io/<owner>/skills:X.Y.Z` and `X.Y`, and the OCI chart `ghcr.io/<owner>/charts/skills:X.Y.Z` |
+| `rwx` | `service-rwx` | pushes the annotated tag `vX.Y.Z` | `ci.yml` (a caller of `app-ci.yml`): image `ghcr.io/<owner>/rwx:X.Y.Z` and `X.Y` |
+| `pinmap` | `service-pinmap` | pushes the annotated tag `vX.Y.Z` | `ci.yml` (a caller of `app-ci.yml`): images `ghcr.io/<owner>/pinmap:X.Y.Z` and `pinmap-tools:X.Y.Z`, and the OCI chart `ghcr.io/<owner>/charts/pinmap:X.Y.Z` |
+| `skills` | `service-skills` | pushes the annotated tag `vX.Y.Z` | `ci.yml` (a caller of `app-ci.yml`): image `ghcr.io/<owner>/skills:X.Y.Z` and `X.Y`, and the OCI chart `ghcr.io/<owner>/charts/skills:X.Y.Z` |
 | `ui-widgets` | `ui-widgets` | pushes the annotated tag `vX.Y.Z` | `publish.yml`: npm package `@davydov-vyacheslav/widgets@X.Y.Z` on GitHub Packages |
 | `javanix-common-identity`, `javanix-common-web`, `javanix-common-testkit` | `infrastructure` | pushes the annotated tag `javanix-common-<name>-vX.Y.Z` | `publish-java-libs.yml`: the Maven artifact `com.javanix.portal:javanix-common-<name>:X.Y.Z` on the GitHub Pages repository ([runbook](publish-java-libs.md)) |
 | `portal-lib` | `infrastructure` | sets `version` in `charts/portal-lib/Chart.yaml`, commits `release(portal-lib): X.Y.Z`, pushes `main` | `portal-lib-publish.yml`: OCI chart `portal-lib:X.Y.Z` |

@@ -22,7 +22,7 @@ observability) is not built yet; see [TODO.md](TODO.md).
 | [`scripts/`](scripts) | `install.sh <env>`: the platform with plain Helm, in order. Used locally and later in production. `release.sh <product> <major\|minor\|patch>`: next version and the tag that releases a product ([runbook](docs/runbooks/release.md)). `check-shared-copies.sh`: guard against drift of the code copied in the three apps ([runbook](docs/runbooks/shared-copies.md)). |
 | [`local/`](local) | Local environment scripts: k3d cluster, local secrets, database forward. |
 | [`docs/`](docs) | [Architecture diagrams](docs/architecture/README.md) (C4) and [runbooks](docs/runbooks/README.md). |
-| [`.github/`](.github) | CI: chart checks, security scans, portal-lib publishing, a reusable chart workflow for app repos. |
+| [`.github/`](.github) | CI: chart checks, security scans, portal-lib and Java library publishing, and the reusable workflows of the apps: `app-ci.yml` (the whole app pipeline, [guide](docs/runbooks/app-ci.md)) and `chart-static.yml`. Its shared scripts are in `scripts/ci/`. |
 
 ## Design in short
 

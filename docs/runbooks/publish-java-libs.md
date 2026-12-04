@@ -106,6 +106,33 @@ Gotchas found:
 - The serialized session principal is a new class (`com.javanix.portal.identity.UserPrincipal`): sessions written by the earlier build are unreadable. Harmless before the first deploy.
 - `scripts/check-shared-copies.sh` treats an app whose `libs.versions.toml` names `javanix-common-*` as wired (reported as LIBRARY) and takes the first app that still has a copy as the reference.
 
+### pinmap (wired 2026-12-04, the second app, libraries 0.1.1)
+
+The recipe above worked unchanged; what differed from `skills` (all of it is configuration or app code, nothing was patched around in a library):
+
+- **Public GET paths**: `portal.security.public-get: /api/v1/info, /api/v1/geo/**, /api/v1/shared/*` (the map needs the city data without a session, a shared project is read by its token). `skills` has `/api/v1/info` only.
+- **CSP for MapLibre**: `portal.security.csp.img-src: "blob:"`, `worker-src: "'self', blob:"`, `child-src: "'self', blob:"`. In YAML a value that ends in a colon (`blob:`) must be quoted, or the whole `application.yaml` fails to parse. The library puts the additions after its own sources, so the order inside `img-src` and the position of `worker-src` and `child-src` changed against the old hand-written policy: a test that compares the whole string must compare the directives as sets (pin-map's `PlatformTests` does).
+- **No extra advice class**: pin-map's own `RuleViolationException`, the 503 `timeout` of the public queries, `limit_reached` and the validation handlers are all in `javanix-common-web`; its limits (`pinmap.limits.max-projects`, `max-pins`, `max-connections`) stay in the app and only the body size moved to `portal.limits.max-body-bytes`. The app keeps its create-under-a-race helper (`ConflictRetry`) and a per-request cache in `CurrentUserProvider`.
+- **Tests**: 324 to 279 (the 45 that moved to the libraries: the properties, the logged OAuth code, the management-port guard, the sign-up locale, the size filter, the problem advice). `ManagementPortTests` starts its own context and needs `@Import({PortalTestInfra.class, TestPostgres.class})`, otherwise the IdP properties are missing. The two frozen ArchUnit stores are empty; their keys changed with the library's fixed rule descriptions, so the old empty store files were deleted and ArchUnit created new ones.
+- **A frontend that sits on a map** needs no change for the libraries, but its `worker-src` and `blob:` directives must be listed, as above.
+- **Chart**: `configmap.yaml` renders `portal:` (`auth.idp.*`, `apps-url`) instead of `pinmap:`, `workload.yaml` passes `"prefix" "portal"`, `image-smoke.sh` uses `PORTAL_AUTH_IDP_*`, and `chart-checks.sh` asserts the secret file `portal.auth.idp.client-secret` and that no `pinmap.auth`, `pinmap.portal` or `PINMAP_` key is rendered. The `pinmap-oidc` Secret and the IdP client are unchanged.
+- **Deploying over a running install**: the schema does not change, so users and projects survive; sessions written by the earlier build are unreadable (a new principal class) and the user signs in once more.
+
+### rwx (wired 2026-12-04, the third app, libraries 0.1.1, after its raise to Spring Boot 4.2 and Modulith 2.2)
+
+The recipe worked unchanged; what differed (all of it configuration or app code, nothing patched around in a library):
+
+- **Content security policy for a service worker**: `portal.security.csp.img-src` and `connect-src` carry the four cover hosts (`https://covers.openlibrary.org`, `https://archive.org`, `https://*.archive.org`, `https://image.tmdb.org`), `worker-src` and `manifest-src` are `'self'`. The covers must be in `connect-src` too: the service worker caches them with `fetch()`, which Chromium checks against `connect-src` (every redirect hop as well), not against `img-src` (found in a browser: with `connect-src 'self'` the cached covers failed with "Failed to fetch"). The avatar host stays in `img-src` only. No `portal.security.public-get`: nothing is readable without a session and rwx has no `/api/v1/info`.
+- **Extra advice**: `GoneException` (410 `gone`) and `DuplicateException` (409 `duplicate` with `existingId`) stay in an app-level `@RestControllerAdvice` (`AppProblemAdvice`, no order needed); `withSource` is in the library's `Problems` already. The one validation problem only rwx has (`sourceUrl` not recognized) is a small helper in the app.
+- **Entity layer stays**: users, credentials, `AccountService` (implements `PortalAccounts`), `UserLock` and the `CurrentUserProvider` interface with its security-context implementation, which moved from `identity.security` to `identity.internal` (the package would have held one file). Step 2 of the shared code is where these may move.
+- **Limits**: `rwx.limits.*` keeps the four per-user bounds; the body bound is `portal.limits.max-body-bytes`.
+- **Platform defaults** now come from the library's environment post-processor; rwx keeps `management.endpoints.web.exposure.include: health,info,prometheus` (the library's default is `health,prometheus`; `info` is on the management port only).
+- **Tests**: 690 to 641. The removed tests are the ones that moved to the libraries (the properties, the logged OAuth code, the management-port guard, the sign-up locale, the size filter, the cookie lifetime, the generic problem advice); `ProblemAdviceTests` became `AppProblemAdviceTests` (gone and duplicate). A test that brings its own context (`ManagementPortTests`, `ManifestServingTests`, `LimitsTests`, `SchemaIsolationTests`) imports `PortalTestInfra` and the app's `TestInfra` itself. rwx's `postItem` request helper is `Items.post(api, ...)` in the app's test kit; `TestUser` implements `Api.SessionCarrier`.
+- **The frozen ArchUnit store** (two rules with violations, not empty) was regenerated once: the new keys hold the same violations as before minus one that moved to the library (`NotAuthenticatedException`). Compare the files before and after when you do this in another app.
+- **Image smoke**: the shared `scripts/ci/image-smoke.sh` needs two things for rwx that it does not have: extra environment variables (`RWX_DATASOURCE_CONTACT` is required, or startup fails) and a way to skip or change the `GET /api/v1/info` check (rwx answers 401 there). A copy with both changed passes on the image. Until the script takes `SMOKE_EXTRA_ENV` and `SMOKE_INFO_PATH`, rwx's CI caller keeps `smoke: false`.
+- **Chart**: `configmap.yaml` renders `portal:` (`auth.idp.*`, `apps-url`) and `rwx:` (`datasource.contact`), `workload.yaml` passes `"prefix" "portal"`, `deploy/local/.env.example` uses `PORTAL_AUTH_IDP_*` (an existing local `.env` must be renamed by hand), and `chart-checks.sh` asserts the secret file `portal.auth.idp.client-secret`.
+- **Behaviour compared** between the image before and after (headers with the CSP as a set of directives, the 401, 404 and 413 bodies, the cookies, the login redirect, the actuator on both ports with the `info` exposure, the metric tags): identical. Idle RSS 309 to 312 MB, image 147 MB both.
+
 ## How the artifacts are verified
 
 - Gradle checks the SHA-1 and SHA-256 files next to every artifact (the workflow's `publish` writes MD5, SHA-1, SHA-256 and
@@ -114,8 +141,7 @@ Gotchas found:
 - The POM carries no dependencies (every Spring dependency is `compileOnly`); the Gradle module metadata (`.module`) is published
   next to it. The jars have no signature: the repository is trusted as the repository of the owner (HTTPS on `github.io`, written
   only by the workflow with the repository's own token).
-- Compatibility baseline: Spring Boot 4.2.0 and Java 25. `service-rwx` is still on Spring Boot 4.1.2 and Modulith 2.1.2: bring it to the
-  portal baseline before wiring it (the libraries compile against 4.2.0 classes; an app on 4.1.x must be tested, not assumed).
+- Compatibility baseline: Spring Boot 4.2.0 and Java 25. All three apps are on it (`service-rwx` was raised from Spring Boot 4.1.2 and Modulith 2.1.2 in the change `boot-4-2` before it was wired: the libraries compile against 4.2.0 classes, an app on 4.1.x would have to be tested, not assumed).
 
 ## What the workflow does, step by step
 

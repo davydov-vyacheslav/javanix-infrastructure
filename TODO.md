@@ -71,7 +71,7 @@ Evidence (2026-12-04): identity and security core about 1150 lines, skills and p
 | Flyway DDL of `users`, `credentials`, `user_settings`, `SPRING_SESSION` | keep copied until the schema is frozen | Reconsider after the first deploy |
 | Gradle build files, version catalogs, OpenAPI generator and AOT config | keep copied | A convention plugin would cost a release flow for about 120 lines; align the versions instead |
 
-Open prerequisites: rwx runs Spring Boot 4.1.2 and Modulith 2.1.2, skills and pinmap 4.2.0 and 2.2.0; the starter needs one version, so rwx moves to 4.2.0 and 2.2.0 first (not done on 2026-12-04, deliberately: it is a change of its own with its own tests). After connecting each app check `bootJar` (AOT) and `image-smoke.sh`.
+Prerequisite done (2026-12-04): rwx moved from Spring Boot 4.1.2 and Modulith 2.1.2 to 4.2.0 and 2.2.0 like skills and pinmap (change `boot-4-2` in service-rwx: 690 backend tests unchanged, AOT and the image checked). rwx is wired to the libraries too (2026-12-04, change `shared-libraries` in service-rwx; see "rwx" in `docs/runbooks/publish-java-libs.md`): all three apps (skills, pinmap, rwx) take the identity, security and common code from `javanix-common-identity`, `-web` and `-testkit` 0.1.1. Still open: the shared `scripts/ci/image-smoke.sh` cannot run rwx unchanged (it needs extra environment variables, here `RWX_DATASOURCE_CONTACT`, and an optional info path: rwx has no `GET /api/v1/info`), so rwx's CI caller keeps `smoke: false` until the script has `SMOKE_EXTRA_ENV` and `SMOKE_INFO_PATH`. After connecting each app check `bootJar` (AOT) and `image-smoke.sh`.
 
 ### UI (React, widgets)
 
@@ -86,7 +86,7 @@ Open prerequisites: rwx runs Spring Boot 4.1.2 and Modulith 2.1.2, skills and pi
 
 | What | Verdict | Home and notes |
 |---|---|---|
-| Reusable `app-ci.yml` (backend, frontend, image, smoke, chart publish; inputs: name, title, description), `version.sh`, `version-test.sh`, `image-smoke.sh` | extract after the first deploy | `.github/workflows/` here, like `chart-static.yml`, tagged `v1` (calling it by `@main` would move all three apps at once); wait for the fixed property prefix |
+| Reusable `app-ci.yml` (backend, frontend, image, smoke, chart publish; inputs: name, title, description), `version.sh`, `version-test.sh`, `image-smoke.sh` | **done 2026-12-04** (owner's order: do it now) | `.github/workflows/app-ci.yml` and `scripts/ci/` here; the three apps' `ci.yml` are callers on `@main` (moves all three at once: pin to a tag `v1` when other people depend on it); guide and first-run checklist: [docs/runbooks/app-ci.md](docs/runbooks/app-ci.md). Still open: the first real GitHub run, the required status checks renamed to `ci / ...` |
 | `values.schema.json` and the IdP block of `configmap.yaml` | extract with the starter | portal-lib, after the prefix change, bump portal-lib |
 | `docs/infra-contract.md` (three diverging copies) | one document here after the first deploy | Apps link to it and keep only what is specific |
 | Dockerfile (jlink recipe), `chart-checks.sh`, tools image, tiles and GeoNames Jobs | keep copied | jlink modules and checks depend on the app; move the rwx JVM flags after its own measurement (see Observability) |
@@ -96,4 +96,9 @@ Open prerequisites: rwx runs Spring Boot 4.1.2 and Modulith 2.1.2, skills and pi
 - `scripts/check-shared-copies.sh` and `scripts/shared-copies.allow` written; the runbook is `docs/runbooks/shared-copies.md`.
 - Aligned: rwx `PortalProperties` (host required, no user info), rwx `ManagementPortGuard` (fails when the image runs with AOT and no management port is set; new test), rwx `UserPrincipal` and `IdpUserService` (the session keeps only the raw ID token string, as skills; a round-trip test; existing rwx sessions are invalidated by the new serialised form, rwx is not deployed yet), rwx `SecurityConfig` (import order, helper placement and comments, no behaviour change), `ProblemAdvice` of skills and rwx (handlers for `ConstraintViolationException` and `HandlerMethodValidationException`, as in pinmap, with tests).
 - rwx `ci.yml`: actions pinned by SHA, tag-on-main check, fork-safe condition for the widgets token, reusable `chart-static` workflow (see `service-rwx/.github/workflows/ci.yml`).
+- Reusable `app-ci.yml` and `scripts/ci/` (version, version-test, image-smoke, a local chart-static) written; skills, pinmap and rwx `ci.yml` became callers (219, 270 and 177 lines down to 30, 36 and 35); their duplicated `deploy/ci` scripts deleted. Not run on GitHub yet.
 - Left as intended differences (reasons in the allow-list): the CSP image hosts and the missing `/api/v1/info` in rwx, `withSource`, `GoneException` and `DuplicateException` in rwx, the public reads and `RuleViolationException` in pinmap.
+
+## Spring Boot 4.4 readiness (found 2026-12-04)
+
+- [ ] `server.forward-headers-strategy` is deprecated in Spring Boot 4.2 (removal in 4.4.0). The shared library `javanix-common-web` sets it in its platform defaults and rwx, skills and pinmap rely on it (the forwarded `Host`, `Proto` and port decide the OIDC `redirect_uri`, the post-logout URI and the `Secure` cookie). Replace it by the supported mechanism in the library once, and release a new version, before any app moves to 4.4. Also in 4.2: `server.tomcat.servlet.use-relative-redirects` defaults to true (a redirect is 303 with a relative `Location`); the apps' tests accept both.

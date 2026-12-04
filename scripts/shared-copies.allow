@@ -3,10 +3,6 @@
 # Regenerate the fingerprints with: scripts/check-shared-copies.sh --update  (review the diff with -v first).
 # The reference of a file is the first app that still has a copy (skills, then pinmap, then rwx). An app wired to the shared
 # libraries (see docs/runbooks/publish-java-libs.md) has no copies and is reported as LIBRARY. skills is the pilot: from
-# 2026-12-04 it has none of these files except AccountService, so pinmap is the reference for the others.
+# 2026-12-04 it has none of these files except AccountService; pinmap and rwx are wired the same day, so the twelve files are
+# LIBRARY for all three apps and the list of intended differences is empty.
 
-SecurityConfig service-rwx 1a10278b363b0546   # rwx vs pinmap: cover and TMDb image hosts in img-src and, because the service worker fetches the covers, also in connect-src; worker-src and manifest-src for the PWA; no public geo and shared reads, no blob: for a map
-AccountService service-pinmap b881c3489b154566   # temporary: skills (the pilot) implements the library SPI PortalAccounts and takes the sign-up locales from the library; remove when pinmap is wired
-AccountService service-rwx b881c3489b154566   # temporary: same as pinmap, remove when rwx is wired
-Problems service-rwx ed8a05302865ace9   # rwx names the data source of a problem (withSource)
-ProblemAdvice service-rwx fcbf9c0fc13cb51a   # rwx vs pinmap: GoneException and DuplicateException; pinmap has RuleViolationException and the 503 timeout of the public city queries, rwx its own LimitReachedException mapping

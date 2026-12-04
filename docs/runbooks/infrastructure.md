@@ -27,6 +27,7 @@ Needs `docker`, `k3d`, `kubectl`, `helm`, `openssl`.
 | First start / re-run after code changes (idempotent: image, Secrets, releases, restart) | `local/up.sh` |
 | Apply edits of `charts/`, `envs/`, `authServer/chart` without rebuilding the image | `scripts/install.sh local` |
 | Reach an app's database from the host (IDE, `bootRun`) | `local/db-forward.sh <app>` |
+| Open Grafana (3000, admin/admin), VictoriaMetrics (8428) and VictoriaLogs (9428) from the host; optionally Postgres (5432) | `local/ports.sh start [grafana metrics logs postgres]`, `status`, `stop` (background forwards, PID files in `local/.run/`, a taken port is left alone). The apps need no forward: `http://<rwx\|skills\|pinmap\|apps>.localhost:9000` through Traefik |
 | Delete the cluster **and its data** | `local/down.sh` |
 
 - GitHub OAuth App credentials go in `local/.env` (git-ignored, never commit):

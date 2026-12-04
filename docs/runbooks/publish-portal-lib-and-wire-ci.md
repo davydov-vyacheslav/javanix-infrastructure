@@ -33,7 +33,9 @@ authServer (same repo): keeps `repository: file://../../charts/portal-lib`; no c
 rwx (`service-rwx`), once the package is public:
 1. `deploy/chart/Chart.yaml` points at `oci://ghcr.io/davydov-vyacheslav/charts`. Run `helm dependency update
    deploy/chart`, commit `Chart.lock`; delete `deploy/ci/portal-lib-local.sh` and its mention in `docs/runbooks/deploy.md`.
-2. In its `.github/workflows/ci.yml` replace the last step of the static job with the reusable workflow:
+2. Since 2026-12-04 an app's `ci.yml` is a caller of the whole pipeline, `app-ci.yml`, which includes the chart checks (see
+   [app-ci.md](app-ci.md)); the older, chart-only recipe below shows what `chart-static.yml` takes. In its `.github/workflows/ci.yml` the
+   static job was the reusable workflow:
    ```yaml
    static:
      needs: [changes, backend, frontend]
@@ -44,7 +46,7 @@ rwx (`service-rwx`), once the package is public:
        values: deploy/chart/ci/values-ci.yaml
        extra-check: deploy/ci/chart-checks.sh
    ```
-   Then delete `deploy/ci/chart-static.sh` or keep it as the local runner (it calls the same `chart-checks.sh`).
+   The local runner is `scripts/ci/chart-static.sh` here (it calls the same `chart-checks.sh`); the apps no longer keep their own.
 3. Pin `@main` while the platform is yours alone; use a tag or SHA once other people depend on it.
 
 ## Upgrading portal-lib (a new version)
@@ -79,6 +81,6 @@ calls the same reusable workflow; see [add-an-application.md](add-an-application
 
 ## Not done on purpose
 
-- A reusable `version` action: `deploy/ci/version.sh` is eight lines and local builds use it too, so it stays in each app.
+- A reusable `version` action: the version script is now a shared script, `scripts/ci/version.sh` here (decided 2026-12-04, with the whole app pipeline as `app-ci.yml`, see [app-ci.md](app-ci.md)); local builds call it from the sibling checkout.
 - Publishing app charts from CI (`helm package` and `helm push` of the rwx chart, task O16 of `ops-helm-chart`): needs the
   install method decided first (see `add-an-application.md`, step 5).
