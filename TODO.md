@@ -51,7 +51,7 @@ portal-lib 0.1.0 has no knobs that proj-rwx needs; proj-rwx runs on a fallback u
 
 ## Shared components (decided 2026-12-04)
 
-Decision on where the Java library lives and how it is published (the folder `shared/javanix-common-java-library` of this repository, tags with a product prefix, a static Maven repository on GitHub Pages): `docs/decisions/shared-java-library.md`.
+Decision on where the Java library lives and how it is published (since 2026-12-05 the repository `shared-java-libs`, tags with a product prefix, a static Maven repository on its GitHub Pages): `docs/decision.md` there. The text below was written when the code was still in this repository.
 
 Analysis of what to extract from the three apps (skills, pinmap, rwx), measured with diff after renaming. Decision: agreed by the owner, the extraction is **after the first deploy of skills**; before that the copies are aligned and guarded by `scripts/check-shared-copies.sh` ([runbook](docs/runbooks/shared-copies.md)), which also lists the intended differences in `scripts/shared-copies.allow`.
 

@@ -21,7 +21,7 @@ one workspace directory (the parent of this repository); `WORKSPACE=/path script
 | `pinmap` | `service-pinmap` | pushes the annotated tag `vX.Y.Z` | `ci.yml` (a caller of `app-ci.yml`): images `ghcr.io/<owner>/pinmap:X.Y.Z` and `pinmap-tools:X.Y.Z`, and the OCI chart `ghcr.io/<owner>/charts/pinmap:X.Y.Z` |
 | `skills` | `service-skills` | pushes the annotated tag `vX.Y.Z` | `ci.yml` (a caller of `app-ci.yml`): image `ghcr.io/<owner>/skills:X.Y.Z` and `X.Y`, and the OCI chart `ghcr.io/<owner>/charts/skills:X.Y.Z` |
 | `ui-widgets` | `ui-widgets` | pushes the annotated tag `vX.Y.Z` | `publish.yml`: npm package `@davydov-vyacheslav/widgets@X.Y.Z` on GitHub Packages |
-| `javanix-common-identity`, `javanix-common-web`, `javanix-common-testkit` | `infrastructure` | pushes the annotated tag `javanix-common-<name>-vX.Y.Z` | `publish-java-libs.yml`: the Maven artifact `com.javanix.portal:javanix-common-<name>:X.Y.Z` on the GitHub Pages repository ([runbook](publish-java-libs.md)) |
+| `lib-identity`, `lib-web`, `lib-testkit` | `shared-java-libs` | pushes the annotated tag `identity-vX.Y.Z`, `web-vX.Y.Z` or `testkit-vX.Y.Z` | `publish.yml` of that repository: the Maven artifact `com.javanix.portal:javanix-common-<name>:X.Y.Z` on its GitHub Pages repository (`docs/publishing.md` there) |
 | `portal-lib` | `infrastructure` | sets `version` in `charts/portal-lib/Chart.yaml`, commits `release(portal-lib): X.Y.Z`, pushes `main` | `portal-lib-publish.yml`: OCI chart `portal-lib:X.Y.Z` |
 
 To add a product, add one `case` branch to `product_config` in `scripts/release.sh` (repository, tag prefix or chart
@@ -31,7 +31,7 @@ file, a line for the plan) and one row here.
 
 - Current version: the highest plain `X.Y.Z` tag with the product's prefix (`portal-lib`: the number in its
   `Chart.yaml`). Tags of other products and prereleases such as `v0.2.0-rc.1` are ignored, so the prefix is what keeps
-  the tags of the products that share this repository (`javanix-common-*-v*`) apart. A product with no tag yet starts from `0.0.0`
+  the tags of the products that share a repository (`identity-v*`, `web-v*`, `testkit-v*`) apart. A product with no tag yet starts from `0.0.0`
   (first `minor` gives `0.1.0`).
 - `major` gives `X+1.0.0`, `minor` gives `X.Y+1.0`, `patch` gives `X.Y.Z+1`. Before 1.0, use `minor` for a breaking change.
 - A prerelease (`-rc.1`) is made by hand: `git tag -a v0.2.0-rc.1 -m ...` and push it. CI publishes it without the `X.Y` tag.

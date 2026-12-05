@@ -2,7 +2,7 @@
 # Format: <File> <repo> <fingerprint of the normalised diff>   # reason. A changed difference changes the fingerprint and fails the check.
 # Regenerate the fingerprints with: scripts/check-shared-copies.sh --update  (review the diff with -v first).
 # The reference of a file is the first app that still has a copy (skills, then pinmap, then rwx). An app wired to the shared
-# libraries (see docs/runbooks/publish-java-libs.md) has no copies and is reported as LIBRARY. skills is the pilot: from
+# libraries (see docs/wiring-an-app.md in the shared-java-libs repository) has no copies and is reported as LIBRARY. skills is the pilot: from
 # 2026-12-04 it has none of these files except AccountService; pinmap and rwx are wired the same day, so the twelve files are
 # LIBRARY for all three apps and the list of intended differences is empty.
 

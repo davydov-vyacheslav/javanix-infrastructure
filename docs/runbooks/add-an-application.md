@@ -105,7 +105,7 @@ connect to `postgres-rw.persistence.svc.cluster.local:5432`.
 
 ## 6b. A Spring Boot app uses the shared libraries
 
-A new Spring Boot app takes its OIDC login, session security, problem handling and test kit from `javanix-common-identity`, `-web` and `-testkit` instead of copying them from another app: `docs/runbooks/publish-java-libs.md`, "Wiring an app to the libraries". The settings are `portal.auth.idp.*` and `portal.apps-url`, so the chart passes `"prefix" "portal"` to `portal-lib.springAppVolumes`.
+A new Spring Boot app takes its OIDC login, session security, problem handling and test kit from `javanix-common-identity`, `-web` and `-testkit` instead of copying them from another app: `docs/wiring-an-app.md` in the `shared-java-libs` repository (https://github.com/javanix-portal/shared-java-libs). The settings are `portal.auth.idp.*` and `portal.apps-url`, so the chart passes `"prefix" "portal"` to `portal-lib.springAppVolumes`.
 
 ## 7. If the app is an OIDC client of the auth server
 
