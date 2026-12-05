@@ -36,8 +36,8 @@ product_config() {
                  what='Maven artifact com.javanix.portal:web on the GitHub Pages repository of shared-java-libs (publish.yml)' ;;
     lib-testkit) repo=shared-java-libs; kind=tag; prefix='testkit-v'
                  what='Maven artifact com.javanix.portal:testkit on the GitHub Pages repository of shared-java-libs (publish.yml)' ;;
-    portal-lib)  repo=infrastructure; kind=chart; file='charts/portal-lib/Chart.yaml'
-                 what='OCI chart ghcr.io/<owner>/charts/portal-lib (published by portal-lib-publish.yml on the merge)' ;;
+    portal-lib)  repo=shared-helm-charts; kind=chart; file='charts/portal-lib/Chart.yaml'
+                 what='OCI chart ghcr.io/<owner>/charts/portal-lib (published by publish.yml of shared-helm-charts on the merge)' ;;
     *) return 1 ;;
   esac
 }

@@ -3,7 +3,7 @@
 Infrastructure for a personal **portal** of several web apps with single sign-on: one single-node k3s cluster on an
 OVH VPS, everything packaged with Helm and installed with one script (`scripts/install.sh`). This repository holds the
 platform (database, shared charts, per-environment values, local environment) and the docs to run it. The apps
-themselves, the identity provider included ([`service-idp`](https://github.com/javanix-portal/service-idp)), and the shared Java libraries ([`shared-java-libs`](https://github.com/javanix-portal/shared-java-libs)), live in their own repositories.
+themselves, the identity provider included ([`service-idp`](https://github.com/javanix-portal/service-idp)), the shared Java libraries ([`shared-java-libs`](https://github.com/javanix-portal/shared-java-libs)), and the shared Helm charts, `portal-lib` first ([`shared-helm-charts`](https://github.com/javanix-portal/shared-helm-charts)), live in their own repositories.
 
 **Status:** the local environment (k3d) works end to end. Production (VPS, Ansible, TLS, sealed secrets,
 observability) is not built yet; see [TODO.md](TODO.md).
@@ -14,13 +14,12 @@ observability) is not built yet; see [TODO.md](TODO.md).
 
 | Path | Purpose |
 |---|---|
-| [`charts/portal-lib/`](charts/portal-lib/README.md) | Library chart shared by all app charts: hardened Deployment, Service, Ingress, NetworkPolicy, Spring config and secret mounting. Published to GHCR as an OCI chart. |
 | [`charts/postgres/`](charts/postgres) | CloudNativePG cluster, with one database and one login role per app, and its NetworkPolicy. |
 | [`envs/`](envs) | Per-environment values of the platform (`envs/<env>/`). An app's own local values are in its repository (`deploy/local/values-local.yaml`). |
 | [`scripts/`](scripts) | `install.sh <env>`: the platform with plain Helm, in order. Used locally and later in production. `release.sh <product> <major\|minor\|patch>`: next version and the tag that releases a product ([runbook](docs/runbooks/release.md)). `check-shared-copies.sh`: guard against drift of the code copied in the three apps ([runbook](docs/runbooks/shared-copies.md)). |
 | [`local/`](local) | Local environment scripts: k3d cluster, local secrets, `redeploy.sh <app>` (build and roll out one app from its repository, the identity provider included), database forward. |
 | [`docs/`](docs) | [Architecture diagrams](docs/architecture/README.md) (C4) and [runbooks](docs/runbooks/README.md). |
-| [`.github/`](.github) | CI: chart checks, security scans, portal-lib publishing, and the reusable workflows of the apps: `app-ci.yml` (the whole app pipeline, [guide](docs/runbooks/app-ci.md)) and `chart-static.yml`. Its shared scripts are in `scripts/ci/`. |
+| [`.github/`](.github) | CI: chart checks, security scans, and the reusable workflows of the apps: `app-ci.yml` (the whole app pipeline, [guide](docs/runbooks/app-ci.md)) and `chart-static.yml`. Its shared scripts are in `scripts/ci/`. |
 
 ## Design in short
 

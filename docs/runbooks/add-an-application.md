@@ -5,14 +5,14 @@ namespace, own chart, own database and credentials; the only shared piece is the
 
 ## 1. The app's chart
 
-Build it on the library chart (see `charts/portal-lib/README.md`; the chart of `service-idp`, `deploy/chart`, is a reference):
+Build it on the library chart (see the README of `portal-lib` in `shared-helm-charts`, https://github.com/javanix-portal/shared-helm-charts; the chart of `service-idp`, `deploy/chart`, is a reference):
 
 ```yaml
 # Chart.yaml
 dependencies:
   - name: portal-lib
-    version: <version in charts/portal-lib/Chart.yaml>
-    repository: oci://ghcr.io/davydov-vyacheslav/charts
+    version: <version in charts/portal-lib/Chart.yaml of shared-helm-charts; pin exactly>
+    repository: oci://ghcr.io/javanix-portal/charts
 ```
 
 - Non-secret settings: a ConfigMap rendered as Spring config. Secrets: mounted files named after the Spring property
@@ -88,7 +88,7 @@ For an app whose chart is in this repo: add its `helm upgrade --install` to `scr
 For an app with its own repo and chart: its own CI or runbook installs it
 (`helm upgrade --install foo <chart> -n foo -f <values>`) after the platform exists; this repo only provides the
 database, the namespace label and the Secrets. How production does that (ansible or CI) is **not decided yet**, decide it
-together with how app charts are published (see the portal-lib runbook, "Not done on purpose").
+together with how app charts are published (see `app-ci.md` and the decision on installing apps above).
 
 ## 6. Verify
 

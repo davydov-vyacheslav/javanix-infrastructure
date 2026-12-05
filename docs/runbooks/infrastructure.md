@@ -13,7 +13,7 @@ production the published OCI charts will be installed with the env's values.
 envs/<env>/*.yaml          per-environment values of the platform
 ```
 
-- **Everything is Helm.** Apps use the library chart `charts/portal-lib` (Deployment, Service, Ingress, NetworkPolicy,
+- **Everything is Helm.** Apps use the library chart `portal-lib` of the repository `shared-helm-charts` (Deployment, Service, Ingress, NetworkPolicy,
   Spring config/secret mounting). Built on GitHub, images and OCI charts in GHCR.
 - **One Postgres cluster, one database and one login role per app**, reached at
   `postgres-rw.persistence.svc.cluster.local:5432`. Only namespaces labelled `portal.dev/db-access=true` may connect.

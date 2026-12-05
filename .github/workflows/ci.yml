@@ -16,7 +16,6 @@ jobs:
       - uses: azure/setup-helm@v5
         with:
           version: v4.3.2
-      - run: helm lint charts/portal-lib
       - name: postgres chart
         run: |
           helm lint charts/postgres -f envs/local/postgres.yaml
