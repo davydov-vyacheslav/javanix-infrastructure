@@ -21,7 +21,7 @@ one workspace directory (the parent of this repository); `WORKSPACE=/path script
 | `pinmap` | `service-pinmap` | pushes the annotated tag `vX.Y.Z` | `ci.yml` (a caller of `app-ci.yml`): images `ghcr.io/<owner>/pinmap:X.Y.Z` and `pinmap-tools:X.Y.Z`, and the OCI chart `ghcr.io/<owner>/charts/pinmap:X.Y.Z` |
 | `skills` | `service-skills` | pushes the annotated tag `vX.Y.Z` | `ci.yml` (a caller of `app-ci.yml`): image `ghcr.io/<owner>/skills:X.Y.Z` and `X.Y`, and the OCI chart `ghcr.io/<owner>/charts/skills:X.Y.Z` |
 | `ui-widgets` | `ui-widgets` | pushes the annotated tag `vX.Y.Z` | `publish.yml`: npm package `@davydov-vyacheslav/widgets@X.Y.Z` on GitHub Packages |
-| `lib-identity`, `lib-web`, `lib-testkit` | `shared-java-libs` | pushes the annotated tag `identity-vX.Y.Z`, `web-vX.Y.Z` or `testkit-vX.Y.Z` | `publish.yml` of that repository: the Maven artifact `com.javanix.portal:javanix-common-<name>:X.Y.Z` on its GitHub Pages repository (`docs/publishing.md` there) |
+| `lib-identity`, `lib-web`, `lib-testkit` | `shared-java-libs` | pushes the annotated tag `identity-vX.Y.Z`, `web-vX.Y.Z` or `testkit-vX.Y.Z` | `publish.yml` of that repository: the Maven artifact `com.javanix.portal:<name>:X.Y.Z` on its GitHub Pages repository (`docs/publishing.md` there) |
 | `portal-lib` | `infrastructure` | sets `version` in `charts/portal-lib/Chart.yaml`, commits `release(portal-lib): X.Y.Z`, pushes `main` | `portal-lib-publish.yml`: OCI chart `portal-lib:X.Y.Z` |
 
 To add a product, add one `case` branch to `product_config` in `scripts/release.sh` (repository, tag prefix or chart

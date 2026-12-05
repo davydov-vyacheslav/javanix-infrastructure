@@ -2,7 +2,7 @@
 # Guard against silent drift of the security and common code that service-skills, service-pinmap and service-rwx keep
 # as copies (see TODO.md, "Shared components"). It takes the shared files from the three backends, normalises the
 # application names, and compares every copy with the first copy in the order skills, pinmap, rwx (the reference).
-# An app that is wired to the shared libraries (its libs.versions.toml names javanix-common-*) has deleted its copies:
+# An app that is wired to the shared libraries (its libs.versions.toml names the shared libraries: javanix-common-* until 0.1.1, com.javanix.portal:* after) has deleted its copies:
 # that is reported as LIBRARY, not as a missing file, and the next app with a copy becomes the reference.
 #
 # Differences that are intended are listed in scripts/shared-copies.allow as the SHA-256 of the normalised diff, so a
@@ -45,7 +45,7 @@ trap 'rm -rf "$tmp"' EXIT
 fail=0
 stale=0
 
-uses_library() { grep -qs "javanix-common-" "$root/$1/backend/gradle/libs.versions.toml"; }
+uses_library() { grep -qsE "javanix-common-|com\.javanix\.portal:(identity|web|testkit)" "$root/$1/backend/gradle/libs.versions.toml"; }
 
 for name in $files; do
   # the reference is the first app that still has a copy
