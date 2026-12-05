@@ -15,7 +15,7 @@ data:
     {
       "version": 1,
       "apps": [
-        { "id": "rwx", "name": "RWX", "url": "http://rwx.localhost:9000/", "icon": "http://apps.localhost:9000/icons/rwx.png", "description": "Books, movies, reminders" },
+        { "id": "rwx", "name": "RWX", "url": "http://rwx.localhost:9000/", "icon": "http://apps.localhost:9000/icons/rwx.svg", "description": "Books, movies, reminders" },
         { "id": "skills", "name": "Skill Tree", "url": "http://skills.localhost:9000/", "icon": "http://apps.localhost:9000/icons/skills.svg", "description": "Personal skill tree" },
         { "id": "pinmap", "name": "Pin-map", "url": "http://pinmap.localhost:9000/", "icon": "http://apps.localhost:9000/icons/pinmap.svg", "description": "Travel graph on a map" }
       ]
