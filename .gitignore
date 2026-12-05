@@ -39,5 +39,5 @@ build/
 **/chart/charts/*.tgz
 
 
-### local port-forwards (local/ports.sh) ###
-local/.run/
+### local port-forwards (scripts/local/ports.sh) ###
+scripts/local/.run/

@@ -16,7 +16,7 @@ observability) is not built yet; see [TODO.md](TODO.md).
 |---|---|
 | [`charts/postgres/`](charts/postgres) | CloudNativePG cluster, with one database and one login role per app, and its NetworkPolicy. |
 | [`envs/`](envs) | Per-environment values of the platform (`envs/<env>/`). An app's own local values are in its repository (`deploy/local/values-local.yaml`). |
-| [`scripts/`](scripts) | `install.sh <env>`: the platform with plain Helm, in order. Used locally and later in production. `release.sh <product> <major\|minor\|patch>`: next version and the tag that releases a product ([runbook](docs/runbooks/release.md)). `check-shared-copies.sh`: guard against drift of the code copied in the three apps ([runbook](docs/runbooks/shared-copies.md)). |
+| [`scripts/`](scripts) | `install.sh <env>`: the platform with plain Helm, in order. Used locally and later in production. `release.sh <product> <major\|minor\|patch>`: next version and the tag that releases a product ([runbook](docs/runbooks/release.md)). |
 | [`local/`](local) | Local environment scripts: k3d cluster, local secrets, `redeploy.sh <app>` (build and roll out one app from its repository, the identity provider included), database forward. |
 | [`docs/`](docs) | [Architecture diagrams](docs/architecture/README.md) (C4) and [runbooks](docs/runbooks/README.md). |
 | [`.github/`](.github) | CI: chart checks, security scans, and the reusable workflows of the apps: `app-ci.yml` (the whole app pipeline, [guide](docs/runbooks/app-ci.md)) and `chart-static.yml`. Its shared scripts are in `scripts/ci/`. |
@@ -36,13 +36,13 @@ Needs `docker`, `k3d`, `kubectl`, `helm`, `openssl`. The apps are sibling reposi
 (`../service-idp`, `../service-rwx`, ...); `up.sh` needs at least `../service-idp`.
 
 ```bash
-# optional, for the real GitHub login: local/.env (git-ignored)
+# optional, for the real GitHub login: scripts/local/.env (git-ignored)
 #   GITHUB_CLIENT_ID=...
 #   GITHUB_CLIENT_SECRET=...      OAuth App callback: http://localhost:9000/login/oauth2/code/github
-local/up.sh        # cluster, Secrets, scripts/install.sh local (Postgres, monitoring), then the auth server
+scripts/local/up.sh        # cluster, Secrets, scripts/install.sh local (Postgres, monitoring), then the auth server
                    # built from ../service-idp; re-run it after editing charts/ or envs/
-local/redeploy.sh idp   # after editing ../service-idp: rebuild its image and roll it out (also rwx, skills, pinmap)
-local/down.sh      # delete the cluster and its data
+scripts/local/redeploy.sh idp   # after editing ../service-idp: rebuild its image and roll it out (also rwx, skills, pinmap)
+scripts/local/down.sh      # delete the cluster and its data
 
 curl -u m2m:m2m-secret -d grant_type=client_credentials -d scope=api http://localhost:9000/oauth2/token
 ```

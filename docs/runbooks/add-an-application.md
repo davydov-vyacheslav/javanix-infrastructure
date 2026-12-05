@@ -56,7 +56,7 @@ Two Secrets with the same password:
 | `pg-foo` | `portal` | `kubernetes.io/basic-auth`: `username=foo`, `password`; label `cnpg.io/reload=true` | CloudNativePG (creates the role) |
 | `foo-db` | `foo` | `username`, `password` | the app |
 
-- **Local:** add to `local/up.sh`, next to the `idp`/`rwx`/`skills`/`pinmap` lines: create the namespace and label it (step 4), then
+- **Local:** add to `scripts/local/up.sh`, next to the `idp`/`rwx`/`skills`/`pinmap` lines: create the namespace and label it (step 4), then
   `ensure_db_secret foo pg-foo foo foo-db`. Re-running `up.sh` keeps existing passwords. Other app secrets (OAuth client
   secrets and so on) are created there too, like `auth-server-github`.
 - **Production:** seal both with `kubeseal` (controller `sealed-secrets-controller` in `kube-system`) and commit the
@@ -75,7 +75,7 @@ list from the logs.
 ## 4. The namespace
 
 The namespace must carry `portal.dev/db-access: "true"`. For an app in this repo, `scripts/install.sh` creates and
-labels it; for an app deployed from its own repo, `local/up.sh` does
+labels it; for an app deployed from its own repo, `scripts/local/up.sh` does
 `kubectl label namespace foo portal.dev/db-access=true` locally, and production applies the label with the namespace.
 A missing label shows as a connection timeout to Postgres.
 
@@ -93,11 +93,11 @@ together with how app charts are published (see `app-ci.md` and the decision on 
 ## 6. Verify
 
 ```bash
-scripts/install.sh local                      # or local/up.sh
+scripts/install.sh local                      # or scripts/local/up.sh
 helm list -n foo                              # deployed
 kubectl -n persistence get database                # postgres-foo, applied
 kubectl -n foo get pods,networkpolicy
-local/db-forward.sh foo                       # connect from the host
+scripts/local/db-forward.sh foo                       # connect from the host
 ```
 
 Negative test of the database NetworkPolicy: a pod in a namespace **without** the label (e.g. `default`) must fail to
@@ -112,6 +112,6 @@ A new Spring Boot app takes its OIDC login, session security, problem handling a
 The identity provider has its own repository, `service-idp`. Add a client under `clients:` in its
 `deploy/local/values-local.yaml` (locally; a production environment will pass its own values file; redirect URIs,
 optional `secretKey`) and, for a confidential client, its secret to the Secret `auth-server-clients` (locally
-`local/up.sh` generates it as `{noop}`; production uses `{bcrypt}`). Roll it out with `local/redeploy.sh idp`, and
+`scripts/local/up.sh` generates it as `{noop}`; production uses `{bcrypt}`). Roll it out with `scripts/local/redeploy.sh idp`, and
 release `service-idp` (`scripts/release.sh idp minor`) when production needs the new client. The key is the client's internal id and
 must never be renamed.

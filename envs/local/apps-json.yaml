@@ -63,7 +63,7 @@ spec:
       volumes:
         - name: files
           configMap: {name: apps-json}
-        # created from envs/local/apps-icons by local/up.sh (binary files)
+        # created from envs/local/apps-icons by scripts/local/up.sh (binary files)
         - name: icons
           configMap: {name: apps-icons}
 ---

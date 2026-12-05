@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Installs or upgrades the whole platform in the cluster the current kubectl context points at, with plain Helm:
 # Sealed Secrets, CloudNativePG, the shared Postgres, monitoring. Idempotent (`helm upgrade --install`).
-# Used by local/up.sh and, later, by ansible or CI for production.
+# Used by scripts/local/up.sh and, later, by ansible or CI for production.
 #
 # Usage: scripts/install.sh <env>      env selects envs/<env>/*.yaml (local today; prod is not written yet)
 #
 # Prerequisites it does NOT create: the Secrets the charts reference (role secrets pg-<app> in namespace persistence,
-# the apps' own Secrets). Locally local/up.sh creates them; in production they are Sealed Secrets applied before this.
+# the apps' own Secrets). Locally scripts/local/up.sh creates them; in production they are Sealed Secrets applied before this.
 # The apps (the identity provider service-idp, rwx, skills, pinmap) are deployed from their own repositories, each with its
-# own chart: locally by local/redeploy.sh, in production from the published OCI charts. This script only prepares what
+# own chart: locally by scripts/local/redeploy.sh, in production from the published OCI charts. This script only prepares what
 # they need from the platform. Order matters and is the script's order: operators, then the database, then monitoring.
 set -euo pipefail
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rebuilds one image, pushes it to the k3d registry and rolls it out. Works from any directory.
-#   local/redeploy.sh idp|rwx|skills|pinmap [--with-tools] [extra helm args...]
-#   local/redeploy.sh <path to a service repo> ...
+#   scripts/local/redeploy.sh idp|rwx|skills|pinmap [--with-tools] [extra helm args...]
+#   scripts/local/redeploy.sh <path to a service repo> ...
 # A service name is resolved to the sibling repo ../service-<name>. Convention of a service repo:
 # deploy/Dockerfile (context = repo root), deploy/chart, deploy/local/values-local.yaml; image, release and
 # namespace are named after the service (service-rwx -> rwx). One exception, kept for compatibility: the identity
@@ -12,7 +12,7 @@
 # nothing to do and the running pod keeps the old image.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TARGET=${1:?usage: redeploy.sh idp|rwx|skills|pinmap|<service repo dir> [--with-tools] [extra helm args...]}
 shift
 WITH_TOOLS=

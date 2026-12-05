@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: for f in local/*.sh scripts/*.sh scripts/ci/*.sh; do bash -n "$f"; done
+      - run: for f in scripts/local/*.sh scripts/*.sh scripts/ci/*.sh; do bash -n "$f"; done
       # the version script of every app's CI (scripts/ci/version.sh) against a throwaway repository
       - run: sh scripts/ci/version-test.sh
       - name: Shellcheck of the shared CI scripts

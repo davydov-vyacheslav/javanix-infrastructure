@@ -2,18 +2,18 @@
 # Local development only: port-forwards for poking around the local portal (k3d) from the host, in the background.
 # The apps themselves need no forward: Traefik answers on http://<app>.localhost:9000 (rwx, skills, pinmap, apps).
 #
-#   local/ports.sh start [target ...]     start the forwards (default: grafana metrics logs)
-#   local/ports.sh stop  [target ...]     stop them (default: all that this script started)
-#   local/ports.sh status                 what runs, what answers, which URLs
+#   scripts/local/ports.sh start [target ...]     start the forwards (default: grafana metrics logs)
+#   scripts/local/ports.sh stop  [target ...]     stop them (default: all that this script started)
+#   scripts/local/ports.sh status                 what runs, what answers, which URLs
 #
 # Targets and what they open:
 #   grafana    http://127.0.0.1:3000    Grafana (user admin, password admin: local only, see envs/local/grafana.yaml)
 #   metrics    http://127.0.0.1:8428    VictoriaMetrics (vmui at /vmui, PromQL API)
 #   logs       http://127.0.0.1:9428    VictoriaLogs (UI at /select/vmui)
-#   postgres   127.0.0.1:5432           the shared CloudNativePG cluster (credentials: local/db-forward.sh <app> prints them;
+#   postgres   127.0.0.1:5432           the shared CloudNativePG cluster (credentials: scripts/local/db-forward.sh <app> prints them;
 #                                       do not run both at once, they use the same port). Not started by default.
 #
-# A forward reconnects by itself when its pod restarts. PID files and logs live in local/.run/ (git-ignored). A port that is
+# A forward reconnects by itself when its pod restarts. PID files and logs live in scripts/local/.run/ (git-ignored). A port that is
 # already taken by something else (for example a forward you started by hand) is left alone and reported.
 set -euo pipefail
 

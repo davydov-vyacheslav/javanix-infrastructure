@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # Brings up (or updates) the local portal: k3d cluster, the local Secrets, the platform itself through scripts/install.sh
 # (plain Helm: Sealed Secrets, CloudNativePG, shared Postgres, monitoring) and the identity provider, which lives in the
-# sibling repository ../service-idp (image built from it, chart deployed by local/redeploy.sh idp).
+# sibling repository ../service-idp (image built from it, chart deployed by scripts/local/redeploy.sh idp).
 # Idempotent: safe to run again after code changes (upgrades the releases, rebuilds and rolls out the identity provider).
 #
 # What this script creates itself: the cluster, the app namespaces and the local Secrets (production: Sealed Secrets).
-# The other apps (rwx, skills, pinmap) are deployed from their own repositories with local/redeploy.sh <app>.
+# The other apps (rwx, skills, pinmap) are deployed from their own repositories with scripts/local/redeploy.sh <app>.
 #
-# GitHub OAuth App credentials (callback http://localhost:9000/login/oauth2/code/github) go in local/.env:
+# GitHub OAuth App credentials (callback http://localhost:9000/login/oauth2/code/github) go in scripts/local/.env:
 #   GITHUB_CLIENT_ID=...   GITHUB_CLIENT_SECRET=...
 # Without them a placeholder is used: everything starts, only the GitHub login hop cannot complete.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CLUSTER=portal
 
 for tool in docker k3d kubectl helm openssl; do
@@ -20,13 +20,13 @@ for tool in docker k3d kubectl helm openssl; do
 done
 [[ -d "$ROOT/../service-idp" ]] || { echo "missing ../service-idp (clone https://github.com/javanix-portal/service-idp next to this repository)" >&2; exit 1; }
 
-if [[ -f "$ROOT/local/.env" ]]; then
-  set -a; source "$ROOT/local/.env"; set +a
+if [[ -f "$ROOT/scripts/local/.env" ]]; then
+  set -a; source "$ROOT/scripts/local/.env"; set +a
 fi
 
 # --- cluster -----------------------------------------------------------------------------------------------------
 if ! k3d cluster list "$CLUSTER" >/dev/null 2>&1; then
-  k3d cluster create --config "$ROOT/local/k3d-config.yaml"
+  k3d cluster create --config "$ROOT/scripts/local/k3d-config.yaml"
 fi
 kubectl config use-context "k3d-$CLUSTER" >/dev/null
 
@@ -97,10 +97,10 @@ kubectl -n portal-apps rollout restart deploy/apps-json >/dev/null
 "$ROOT/scripts/install.sh" local
 
 # --- the identity provider (its own repository: image, chart and local values) ------------------------------------------
-"$ROOT/local/redeploy.sh" idp
+"$ROOT/scripts/local/redeploy.sh" idp
 
 echo
 echo "auth server: http://localhost:9000/.well-known/openid-configuration"
 echo "token test:  curl -u m2m:m2m-secret -d grant_type=client_credentials -d scope=api http://localhost:9000/oauth2/token"
 echo "After editing charts/ or envs/: run this script again (or scripts/install.sh local)."
-echo "Rebuild and roll out one image: local/redeploy.sh idp|rwx|skills|pinmap."
+echo "Rebuild and roll out one image: scripts/local/redeploy.sh idp|rwx|skills|pinmap."

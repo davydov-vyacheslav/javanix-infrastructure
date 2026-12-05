@@ -3,7 +3,7 @@
 # SPRING_DATASOURCE_* exports for bootRun. Leave it running in its own terminal; it reconnects when the
 # Postgres pod restarts. Needs the local cluster (up.sh), which creates one database and role per app.
 #
-# Usage: infrastructure/local/db-forward.sh <app>      e.g. rwx
+# Usage: infrastructure/scripts/local/db-forward.sh <app>      e.g. rwx
 #   app is the database name, the role name and the suffix of the role Secret (pg-<app>) in namespace persistence.
 #   Overrides: PORTAL_NAMESPACE, DB_SERVICE, DB_SECRET, DB_LOCAL_PORT.
 set -euo pipefail
@@ -16,7 +16,7 @@ PORT=${DB_LOCAL_PORT:-5432}
 
 if ! user=$(kubectl -n "$NAMESPACE" get secret "$SECRET" -o jsonpath='{.data.username}' | base64 -d) || [ -z "$user" ]; then
   echo "Secret $SECRET not found in namespace $NAMESPACE (context: $(kubectl config current-context))." >&2
-  echo "Run local/up.sh (it creates the database and this Secret) and check that the app is in the databases list." >&2
+  echo "Run scripts/local/up.sh (it creates the database and this Secret) and check that the app is in the databases list." >&2
   exit 1
 fi
 password=$(kubectl -n "$NAMESPACE" get secret "$SECRET" -o jsonpath='{.data.password}' | base64 -d)
