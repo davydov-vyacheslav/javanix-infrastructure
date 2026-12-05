@@ -31,11 +31,11 @@ product_config() {
     pinmap)      repo=service-pinmap; kind=tag;   prefix='v';             what='images ghcr.io/<owner>/pinmap and pinmap-tools and the chart ghcr.io/<owner>/charts/pinmap' ;;
     ui-widgets)  repo=ui-widgets;     kind=tag;   prefix='v';             what='npm package @davydov-vyacheslav/widgets on GitHub Packages' ;;
     lib-identity) repo=shared-java-libs; kind=tag; prefix='identity-v'
-                 what='Maven artifact com.javanix.portal:javanix-common-identity on the GitHub Pages repository of shared-java-libs (publish.yml)' ;;
+                 what='Maven artifact com.javanix.portal:identity on the GitHub Pages repository of shared-java-libs (publish.yml)' ;;
     lib-web)     repo=shared-java-libs; kind=tag; prefix='web-v'
-                 what='Maven artifact com.javanix.portal:javanix-common-web on the GitHub Pages repository of shared-java-libs (publish.yml)' ;;
+                 what='Maven artifact com.javanix.portal:web on the GitHub Pages repository of shared-java-libs (publish.yml)' ;;
     lib-testkit) repo=shared-java-libs; kind=tag; prefix='testkit-v'
-                 what='Maven artifact com.javanix.portal:javanix-common-testkit on the GitHub Pages repository of shared-java-libs (publish.yml)' ;;
+                 what='Maven artifact com.javanix.portal:testkit on the GitHub Pages repository of shared-java-libs (publish.yml)' ;;
     portal-lib)  repo=infrastructure; kind=chart; file='charts/portal-lib/Chart.yaml'
                  what='OCI chart ghcr.io/<owner>/charts/portal-lib (published by portal-lib-publish.yml on the merge)' ;;
     *) return 1 ;;
