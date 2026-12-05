@@ -29,7 +29,7 @@ product_config() {
     rwx)         repo=service-rwx;    kind=tag;   prefix='v';             what='image ghcr.io/<owner>/rwx (and the chart once DV7 exists)' ;;
     skills)      repo=service-skills; kind=tag;   prefix='v';             what='image ghcr.io/<owner>/skills and the chart ghcr.io/<owner>/charts/skills' ;;
     pinmap)      repo=service-pinmap; kind=tag;   prefix='v';             what='images ghcr.io/<owner>/pinmap and pinmap-tools and the chart ghcr.io/<owner>/charts/pinmap' ;;
-    ui-widgets)  repo=ui-widgets;     kind=tag;   prefix='v';             what='npm package @davydov-vyacheslav/widgets on GitHub Packages' ;;
+    ui-widgets)  repo=ui-widgets;     kind=tag;   prefix='v';             what='npm package @javanix-portal/widgets on GitHub Packages (scope = owner of the repository; was @davydov-vyacheslav up to 0.3.1)' ;;
     lib-identity) repo=shared-java-libs; kind=tag; prefix='identity-v'
                  what='Maven artifact com.javanix.portal:identity on the GitHub Pages repository of shared-java-libs (publish.yml)' ;;
     lib-web)     repo=shared-java-libs; kind=tag; prefix='web-v'

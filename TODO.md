@@ -77,7 +77,7 @@ Prerequisite done (2026-12-04): rwx moved from Spring Boot 4.1.2 and Modulith 2.
 
 | What | Verdict | Home and notes |
 |---|---|---|
-| `Dialog`, `ConfirmDialog`, `inertOutside`, `Avatar`, `Link` | extract after the first deploy | `@davydov-vyacheslav/widgets` 0.3.0 (release with `scripts/release.sh ui-widgets`); skills and pinmap are identical, rwx has its own `ConfirmDialog` |
+| `Dialog`, `ConfirmDialog`, `inertOutside`, `Avatar`, `Link` | extract after the first deploy | `@javanix-portal/widgets` (0.3.0 as `@davydov-vyacheslav/widgets`) (release with `scripts/release.sh ui-widgets`); skills and pinmap are identical, rwx has its own `ConfirmDialog` |
 | API client with the CSRF header and the 401 hook | extract after the first deploy | widgets (`createApiClient`); the CSRF handling in one place |
 | Export and delete account block of the Settings page | decide after the first deploy | widgets `AccountDataSection` with props (export URL, `onDelete`) if the three screens stay the same |
 | i18n texts, problem-to-message mapping, theme tokens, `LoginPage`, `useMe` and `useSignOut`, vite, tsconfig and eslint configs, test setup | keep copied | App-specific or too small; configs are a template, not a package |

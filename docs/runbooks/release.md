@@ -20,7 +20,7 @@ one workspace directory (the parent of this repository); `WORKSPACE=/path script
 | `rwx` | `service-rwx` | pushes the annotated tag `vX.Y.Z` | `ci.yml` (a caller of `app-ci.yml`): image `ghcr.io/<owner>/rwx:X.Y.Z` and `X.Y` |
 | `pinmap` | `service-pinmap` | pushes the annotated tag `vX.Y.Z` | `ci.yml` (a caller of `app-ci.yml`): images `ghcr.io/<owner>/pinmap:X.Y.Z` and `pinmap-tools:X.Y.Z`, and the OCI chart `ghcr.io/<owner>/charts/pinmap:X.Y.Z` |
 | `skills` | `service-skills` | pushes the annotated tag `vX.Y.Z` | `ci.yml` (a caller of `app-ci.yml`): image `ghcr.io/<owner>/skills:X.Y.Z` and `X.Y`, and the OCI chart `ghcr.io/<owner>/charts/skills:X.Y.Z` |
-| `ui-widgets` | `ui-widgets` | pushes the annotated tag `vX.Y.Z` | `publish.yml`: npm package `@davydov-vyacheslav/widgets@X.Y.Z` on GitHub Packages |
+| `ui-widgets` | `ui-widgets` | pushes the annotated tag `vX.Y.Z` | `publish.yml`: npm package `@javanix-portal/widgets@X.Y.Z` on GitHub Packages (the repository is `javanix-portal/ui-widgets`; versions up to 0.3.1 are `@davydov-vyacheslav/widgets`) |
 | `lib-identity`, `lib-web`, `lib-testkit` | `shared-java-libs` | pushes the annotated tag `identity-vX.Y.Z`, `web-vX.Y.Z` or `testkit-vX.Y.Z` | `publish.yml` of that repository: the Maven artifact `com.javanix.portal:<name>:X.Y.Z` on its GitHub Pages repository (`docs/publishing.md` there) |
 | `portal-lib` | `shared-helm-charts` | sets `version` in `charts/portal-lib/Chart.yaml`, commits `release(portal-lib): X.Y.Z`, pushes `main` (add the CHANGELOG entry first) | `publish.yml` of that repository: OCI chart `ghcr.io/<owner>/charts/portal-lib:X.Y.Z` (`docs/publishing.md` there) |
 
@@ -46,11 +46,13 @@ changing step comes last.
 
 1. The shared Java libraries and `portal-lib` first (they are independent of each other; an app that moves to a new library version and to the matching `portal-lib` does both in one step), wait for their workflows (Actions tab, package page, the Pages URL).
 2. Bump the dependency `version` in `service-idp/deploy/chart/Chart.yaml` and in `service-rwx/deploy/chart/Chart.yaml` (and the other apps), run `helm dependency update`, commit.
-3. Then `idp` and `rwx`. `rwx` needs `@davydov-vyacheslav/widgets` at the version in `frontend/package.json`, so release `ui-widgets` before bumping it there.
+3. Then `idp` and `rwx`. `rwx` needs `@javanix-portal/widgets` at the version in `frontend/package.json`, so release `ui-widgets` before bumping it there.
 
 ## After the first release of a package
 
-GitHub, your profile, Packages, the package, Package settings: set **visibility to Public** (a new package is private,
-and the cluster then fails with `ImagePullBackOff`). For `@davydov-vyacheslav/widgets` instead grant the consuming
-repositories read access (Manage Actions access). The version a deployment runs is set in the environment's values
+GitHub, your profile or the organization `javanix-portal`, Packages, the package, Package settings: set **visibility to Public**
+(a new package is private, and the cluster then fails with `ImagePullBackOff`; the organization must first allow public packages
+under Settings, Packages, Package creation). This holds for the npm package `@javanix-portal/widgets` too: GitHub Packages needs a
+token even to read a public npm package, but any token works (the job token of any repository, a `read:packages` PAT locally),
+and a private package of the organization could not be granted to repositories of another owner. The version a deployment runs is set in the environment's values
 (`image.tag: X.Y.Z`); `sha-<7>` and `edge` tags exist for debugging and are never deployed.

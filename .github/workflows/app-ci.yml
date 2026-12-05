@@ -154,7 +154,7 @@ jobs:
     # The same condition belongs on any job that installs the package. Maintainers run a fork's PR from a branch in the repository.
     if: ${{ inputs.frontend-dir != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
-    # packages: read for the widgets package on GitHub Packages (the package grants the repository Actions access)
+    # packages: read for the widgets package on GitHub Packages (the package is public: any job token may read it)
     permissions:
       contents: read
       packages: read
