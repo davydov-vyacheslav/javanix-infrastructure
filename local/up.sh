@@ -104,3 +104,4 @@ echo
 echo "auth server: http://localhost:9000/.well-known/openid-configuration"
 echo "token test:  curl -u m2m:m2m-secret -d grant_type=client_credentials -d scope=api http://localhost:9000/oauth2/token"
 echo "After editing charts/, envs/ or authServer/chart: run this script again (or scripts/install.sh local)."
+echo "Rebuild and roll out one image: local/redeploy.sh rwx|skills|pinmap|auth-server."
