@@ -49,8 +49,10 @@ jobs:
       security-events: write
     steps:
       - uses: actions/checkout@v7
+      # no Java or Kotlin left here (the code moved to service-idp and shared-java-libs); `actions` analyses the workflows,
+      # which matter here: the reusable app-ci and chart-static are called by every app repository
       - uses: github/codeql-action/init@v4
         with:
-          languages: java-kotlin
+          languages: actions
           build-mode: none
       - uses: github/codeql-action/analyze@v4
