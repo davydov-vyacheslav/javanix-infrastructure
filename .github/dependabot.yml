@@ -1,11 +1,5 @@
 version: 2
 updates:
-  - package-ecosystem: maven
-    directory: /authServer
-    schedule: {interval: weekly}
-  - package-ecosystem: docker
-    directory: /authServer
-    schedule: {interval: weekly}
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}

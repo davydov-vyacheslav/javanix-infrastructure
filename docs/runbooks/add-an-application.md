@@ -5,14 +5,14 @@ namespace, own chart, own database and credentials; the only shared piece is the
 
 ## 1. The app's chart
 
-Build it on the library chart (see `charts/portal-lib/README.md`; `authServer/chart` is the reference):
+Build it on the library chart (see `charts/portal-lib/README.md`; the chart of `service-idp`, `deploy/chart`, is a reference):
 
 ```yaml
 # Chart.yaml
 dependencies:
   - name: portal-lib
     version: <version in charts/portal-lib/Chart.yaml>
-    repository: oci://ghcr.io/davydov-vyacheslav/charts   # file://../../charts/portal-lib while the chart lives in this repo
+    repository: oci://ghcr.io/davydov-vyacheslav/charts
 ```
 
 - Non-secret settings: a ConfigMap rendered as Spring config. Secrets: mounted files named after the Spring property
@@ -22,7 +22,7 @@ dependencies:
 - **App-side NetworkPolicy:** add `{{ include "portal-lib.networkpolicy" . }}` to a template and set
   `networkPolicy.enabled: true` in values. It denies all ingress to the app's pods except the ingress controller (default:
   namespace `kube-system`, Traefik on k3s) on the app port, and optionally a monitoring namespace on `extraPorts`
-  (`networkPolicy.monitoringNamespaceLabels`). Egress stays open. The auth server uses it (`networkPolicy.enabled: true`).
+  (`networkPolicy.monitoringNamespaceLabels`). Egress stays open. The identity provider uses it (`networkPolicy.enabled: true`).
 - CI of the app's own repo: a caller of the portal's reusable `app-ci.yml` (backend, frontend, OpenAPI lint, image with a smoke
   test, chart checks, chart publish on a tag): copy the 30-line `ci.yml` of `service-skills` and set the inputs, see
   [app-ci.md](app-ci.md). Its chart check (`chart-static.yml`) refuses `Secret`, `StatefulSet`, `CronJob` and
@@ -109,6 +109,9 @@ A new Spring Boot app takes its OIDC login, session security, problem handling a
 
 ## 7. If the app is an OIDC client of the auth server
 
-Add a client under `clients:` in `envs/<env>/auth-server.yaml` (redirect URIs, optional `secretKey`) and, for a
-confidential client, its `{bcrypt}` secret to the Secret `auth-server-clients`. The key is the client's internal id and
+The identity provider has its own repository, `service-idp`. Add a client under `clients:` in its
+`deploy/local/values-local.yaml` (locally; a production environment will pass its own values file; redirect URIs,
+optional `secretKey`) and, for a confidential client, its secret to the Secret `auth-server-clients` (locally
+`local/up.sh` generates it as `{noop}`; production uses `{bcrypt}`). Roll it out with `local/redeploy.sh idp`, and
+release `service-idp` (`scripts/release.sh idp minor`) when production needs the new client. The key is the client's internal id and
 must never be renamed.

@@ -28,7 +28,7 @@ keep in step and no version in the workflow.
 
 ## Switch the apps
 
-authServer (same repo): keeps `repository: file://../../charts/portal-lib`; no change.
+service-idp (its own repository, `deploy/chart`): depends on the published OCI chart like the other apps; no change.
 
 rwx (`service-rwx`), once the package is public:
 1. `deploy/chart/Chart.yaml` points at `oci://ghcr.io/davydov-vyacheslav/charts`. Run `helm dependency update
@@ -58,17 +58,14 @@ exist before an OCI consumer can build.
    additive changes (a new optional value) so existing apps render unchanged; patch for those and fixes, minor for new
    behaviour, a breaking change needs a minor bump while the version is 0.x and a note in every consumer's PR.
 2. Bump `version` in `charts/portal-lib/Chart.yaml`.
-3. authServer (same repo, `file://`): set the same version in the `portal-lib` dependency of `authServer/chart/Chart.yaml`,
-   then `helm dependency update authServer/chart` (not `build`: it refuses while `Chart.lock` is out of sync) and commit
-   `Chart.yaml` and `Chart.lock` together with the library. Check: `helm lint authServer/chart -f envs/local/auth-server.yaml`.
-   A pin that does not match fails with "can't get a valid version for dependency portal-lib".
+3. (Nothing else lives in this repository: every app chart, `service-idp` included, depends on the published chart.)
 4. Merge to `main`. `portal-lib-publish` pushes the new version; check it with
    `helm pull oci://ghcr.io/davydov-vyacheslav/charts/portal-lib --version <version>` (no login). No git tags.
-5. Every other app (rwx, new ones): change the pin in its `Chart.yaml`, run `helm dependency update <chart>` and commit
+5. Every app (`service-idp` `deploy/chart`, rwx, skills, pinmap, new ones): change the pin in its `Chart.yaml`, run `helm dependency update <chart>` and commit
    `Chart.lock`; the update fails with "not found" until step 4 has run. While the library is not published yet (interim),
    rwx instead deletes the old `deploy/chart/charts/portal-lib-*.tgz` and runs
    `deploy/ci/portal-lib-local.sh <path to charts/portal-lib>`; `dependency build` stays red until the publish.
-6. Roll out: `scripts/install.sh <env>` (or `local/up.sh`) for authServer; each app through its own deploy. The library
+6. Roll out: each app through its own deploy (locally `local/redeploy.sh <app>`). The library
    changes the rendered objects, so look at the diff (`helm diff` or `helm template`) of every consumer before applying,
    for example a NetworkPolicy change is visible only there.
 

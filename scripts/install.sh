@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Installs or upgrades the whole platform in the cluster the current kubectl context points at, with plain Helm:
-# Sealed Secrets, CloudNativePG, the shared Postgres, the auth server. Idempotent (`helm upgrade --install`).
+# Sealed Secrets, CloudNativePG, the shared Postgres, monitoring. Idempotent (`helm upgrade --install`).
 # Used by local/up.sh and, later, by ansible or CI for production.
 #
 # Usage: scripts/install.sh <env>      env selects envs/<env>/*.yaml (local today; prod is not written yet)
 #
 # Prerequisites it does NOT create: the Secrets the charts reference (role secrets pg-<app> in namespace persistence,
 # the apps' own Secrets). Locally local/up.sh creates them; in production they are Sealed Secrets applied before this.
-# Order matters and is the script's order: operators, then the database, then the apps that use it.
+# The apps (the identity provider service-idp, rwx, skills, pinmap) are deployed from their own repositories, each with its
+# own chart: locally by local/redeploy.sh, in production from the published OCI charts. This script only prepares what
+# they need from the platform. Order matters and is the script's order: operators, then the database, then monitoring.
 set -euo pipefail
 
 env=${1:?usage: scripts/install.sh <env> (envs/<env> must exist)}
@@ -67,11 +69,9 @@ if [[ -f "$ROOT/envs/$env/victoria-metrics.yaml" ]]; then
   fi
 fi
 
-# --- applications -------------------------------------------------------------------------------------------------
-# The namespace carries the label that lets it through the Postgres NetworkPolicy. Namespaces are created here
-# rather than by Helm so the label and the app's Secrets can exist before the first release.
+# --- application namespaces ---------------------------------------------------------------------------------------
+# The identity provider (service-idp) is not installed here: its chart comes from its own repository. Its namespace
+# carries the label that lets it through the Postgres NetworkPolicy; it is created here rather than by Helm so the
+# label and the app's Secrets can exist before the first release.
 kubectl create namespace idp --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 kubectl label namespace idp portal.dev/db-access=true --overwrite >/dev/null
-helm dependency build "$ROOT/authServer/chart" >/dev/null
-helm upgrade --install auth-server "$ROOT/authServer/chart" --namespace idp \
-  -f "$ROOT/envs/$env/auth-server.yaml" --wait --timeout 5m

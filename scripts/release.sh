@@ -3,7 +3,7 @@
 #
 #   scripts/release.sh <product> <major|minor|patch> [-y] [-n]
 #
-#   product   auth-server | rwx | skills | pinmap | ui-widgets | portal-lib |
+#   product   idp | rwx | skills | pinmap | ui-widgets | portal-lib |
 #             javanix-common-identity | javanix-common-web | javanix-common-testkit   (see "Products" below to add one)
 #   type      major: X+1.0.0   minor: X.Y+1.0   patch (alias: subminor): X.Y.Z+1
 #   -n        dry run: print the plan, change nothing
@@ -25,7 +25,7 @@ set -euo pipefail
 #   kind chart: the version lives in a Chart.yaml; the release is a commit that bumps it, pushed to main.
 product_config() {
   case "$1" in
-    auth-server) repo=infrastructure; kind=tag;   prefix='auth-server-v'; what='image ghcr.io/<owner>/auth-server' ;;
+    idp)         repo=service-idp;    kind=tag;   prefix='v';             what='image ghcr.io/<owner>/auth-server and the chart ghcr.io/<owner>/charts/auth-server' ;;
     rwx)         repo=service-rwx;    kind=tag;   prefix='v';             what='image ghcr.io/<owner>/rwx (and the chart once DV7 exists)' ;;
     skills)      repo=service-skills; kind=tag;   prefix='v';             what='image ghcr.io/<owner>/skills and the chart ghcr.io/<owner>/charts/skills' ;;
     pinmap)      repo=service-pinmap; kind=tag;   prefix='v';             what='images ghcr.io/<owner>/pinmap and pinmap-tools and the chart ghcr.io/<owner>/charts/pinmap' ;;
@@ -41,7 +41,7 @@ product_config() {
     *) return 1 ;;
   esac
 }
-PRODUCTS="auth-server rwx skills pinmap ui-widgets portal-lib javanix-common-identity javanix-common-web javanix-common-testkit"
+PRODUCTS="idp rwx skills pinmap ui-widgets portal-lib javanix-common-identity javanix-common-web javanix-common-testkit"
 
 usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit "${1:-2}"; }
 die() { echo "error: $*" >&2; exit 1; }
@@ -119,7 +119,7 @@ else
   g add "$file"
   g commit -q -m "release(portal-lib): $next"
   g push origin main
-  echo "reminder: charts that depend on portal-lib (authServer/chart, service-rwx deploy/chart) pin a version in their"
+  echo "reminder: charts that depend on portal-lib (service-idp deploy/chart, service-rwx deploy/chart and the other apps) pin a version in their"
   echo "Chart.yaml; bump the dependency there and run 'helm dependency update' when you want $next."
 fi
 echo "done: $product $next"

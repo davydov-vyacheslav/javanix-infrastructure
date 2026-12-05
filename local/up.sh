@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Brings up (or updates) the local portal: k3d cluster, the local Secrets, the auth server image, and then the platform
-# itself through scripts/install.sh (plain Helm: Sealed Secrets, CloudNativePG, shared Postgres, auth server).
-# Idempotent: safe to run again after code changes (rebuilds the image, upgrades the releases, restarts the app).
+# Brings up (or updates) the local portal: k3d cluster, the local Secrets, the platform itself through scripts/install.sh
+# (plain Helm: Sealed Secrets, CloudNativePG, shared Postgres, monitoring) and the identity provider, which lives in the
+# sibling repository ../service-idp (image built from it, chart deployed by local/redeploy.sh idp).
+# Idempotent: safe to run again after code changes (upgrades the releases, rebuilds and rolls out the identity provider).
 #
 # What this script creates itself: the cluster, the app namespaces and the local Secrets (production: Sealed Secrets).
+# The other apps (rwx, skills, pinmap) are deployed from their own repositories with local/redeploy.sh <app>.
 #
 # GitHub OAuth App credentials (callback http://localhost:9000/login/oauth2/code/github) go in local/.env:
 #   GITHUB_CLIENT_ID=...   GITHUB_CLIENT_SECRET=...
@@ -16,6 +18,7 @@ CLUSTER=portal
 for tool in docker k3d kubectl helm openssl; do
   command -v "$tool" >/dev/null || { echo "missing tool: $tool" >&2; exit 1; }
 done
+[[ -d "$ROOT/../service-idp" ]] || { echo "missing ../service-idp (clone https://github.com/javanix-portal/service-idp next to this repository)" >&2; exit 1; }
 
 if [[ -f "$ROOT/local/.env" ]]; then
   set -a; source "$ROOT/local/.env"; set +a
@@ -85,10 +88,6 @@ kubectl -n idp create secret generic auth-server-clients \
   --from-literal=m2m='{noop}m2m-secret' --from-literal=rwx="{noop}$rwx_secret" \
   --from-literal=skills="{noop}$skill_secret" --from-literal=pinmap="{noop}$pinmap_secret" --dry-run=client -o yaml | apply
 
-# --- auth server image (before the release, so the pod can pull it) -----------------------------------------------------
-docker build -t localhost:5001/auth-server:dev "$ROOT/authServer"
-docker push localhost:5001/auth-server:dev
-
 # --- the apps.json of the app switcher (http://apps.localhost:9000/apps.json) ---------------------------------------------
 kubectl apply -f "$ROOT/envs/local/apps-json.yaml" >/dev/null
 kubectl -n portal-apps create configmap apps-icons --from-file="$ROOT/envs/local/apps-icons" --dry-run=client -o yaml | apply
@@ -96,12 +95,12 @@ kubectl -n portal-apps rollout restart deploy/apps-json >/dev/null
 
 # --- the platform -------------------------------------------------------------------------------------------------------
 "$ROOT/scripts/install.sh" local
-# the tag is mutable (envs/local), so a rerun has to restart the pod to pick up the new image
-kubectl -n idp rollout restart deploy/auth-server >/dev/null
-kubectl -n idp rollout status deploy/auth-server --timeout=300s
+
+# --- the identity provider (its own repository: image, chart and local values) ------------------------------------------
+"$ROOT/local/redeploy.sh" idp
 
 echo
 echo "auth server: http://localhost:9000/.well-known/openid-configuration"
 echo "token test:  curl -u m2m:m2m-secret -d grant_type=client_credentials -d scope=api http://localhost:9000/oauth2/token"
-echo "After editing charts/, envs/ or authServer/chart: run this script again (or scripts/install.sh local)."
-echo "Rebuild and roll out one image: local/redeploy.sh rwx|skills|pinmap|auth-server."
+echo "After editing charts/ or envs/: run this script again (or scripts/install.sh local)."
+echo "Rebuild and roll out one image: local/redeploy.sh idp|rwx|skills|pinmap."

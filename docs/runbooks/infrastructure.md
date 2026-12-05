@@ -6,8 +6,11 @@
 scripts/install.sh <env>   plain Helm, in this order (helm upgrade --install, idempotent):
   1  sealed-secrets (kube-system), cnpg operator (cnpg-system)
   2  postgres (ns portal): CloudNativePG Cluster + a role and a Database per app + NetworkPolicy
-  3  apps, each in its own namespace (auth-server -> idp)
-envs/<env>/*.yaml          per-environment values
+  3  monitoring (when the env has the files), the namespace idp with its db-access label
+the apps are NOT installed by this script: each has its own repository and chart (service-idp: release auth-server in
+namespace idp, rwx, skills, pinmap). Locally local/redeploy.sh <app> installs one from the sibling repository; in
+production the published OCI charts will be installed with the env's values.
+envs/<env>/*.yaml          per-environment values of the platform
 ```
 
 - **Everything is Helm.** Apps use the library chart `charts/portal-lib` (Deployment, Service, Ingress, NetworkPolicy,
@@ -24,8 +27,9 @@ Needs `docker`, `k3d`, `kubectl`, `helm`, `openssl`.
 
 | Task | Command |
 |---|---|
-| First start / re-run after code changes (idempotent: image, Secrets, releases, restart) | `local/up.sh` |
-| Apply edits of `charts/`, `envs/`, `authServer/chart` without rebuilding the image | `scripts/install.sh local` |
+| First start / re-run after code changes (idempotent: Secrets, platform releases, then the identity provider from `../service-idp`) | `local/up.sh` |
+| Apply edits of `charts/` or `envs/` without rebuilding anything | `scripts/install.sh local` |
+| Rebuild one app from its repository and roll it out (fresh image tag per build): `idp` (the auth server), `rwx`, `skills`, `pinmap` | `local/redeploy.sh <app>` |
 | Reach an app's database from the host (IDE, `bootRun`) | `local/db-forward.sh <app>` |
 | Open Grafana (3000, admin/admin), VictoriaMetrics (8428) and VictoriaLogs (9428) from the host; optionally Postgres (5432) | `local/ports.sh start [grafana metrics logs postgres]`, `status`, `stop` (background forwards, PID files in `local/.run/`, a taken port is left alone). The apps need no forward: `http://<rwx\|skills\|pinmap\|apps>.localhost:9000` through Traefik |
 | Delete the cluster **and its data** | `local/down.sh` |
@@ -36,6 +40,7 @@ Needs `docker`, `k3d`, `kubectl`, `helm`, `openssl`.
 - There is no GitOps controller: `up.sh` and `install.sh` read the working tree directly, committed or not, and apply it
   with Helm. Pushing to GitHub changes nothing in the cluster. Production will run the same `scripts/install.sh prod`
   from ansible or CI.
+- The apps are sibling repositories (`../service-idp`, `../service-rwx`, ...); `up.sh` refuses to start without `../service-idp`.
 - Endpoint: auth server http://localhost:9000/.well-known/openid-configuration.
 - Smoke test: `curl -u m2m:m2m-secret -d grant_type=client_credentials -d scope=api http://localhost:9000/oauth2/token`
   must return an access token.
@@ -61,7 +66,7 @@ kubectl -n persistence get networkpolicy
 | Edited a chart, nothing changed locally | run `scripts/install.sh local` (or `up.sh`) |
 | Edited something by hand with `kubectl` and it is back after the next upgrade | Helm overwrites it; change the chart or values |
 | Roll back a release | `helm rollback <release> -n <namespace>` |
-| Image change not picked up | local tag `dev` is mutable: `up.sh` rebuilds, pushes and restarts the deployment |
+| Image change not picked up | `local/redeploy.sh <app>` builds every image with its own tag (`dev-<timestamp>`), so the Deployment always changes; do not push a fixed tag by hand |
 
 `helm uninstall` of an app removes its workload and never touches the database: the CNPG `Database` has reclaim policy
 `retain` and lives in the `postgres` release.
@@ -69,7 +74,7 @@ kubectl -n persistence get networkpolicy
 ## Not there yet
 
 `ansible/` and the `prod` environment (`envs/prod`, run through `scripts/install.sh prod`), SealedSecret
-manifests, cert-manager, observability, signing key from a Secret for the IdP. See `TODO.md` and `authServer/TODO.md`.
+manifests, cert-manager, observability, signing key from a Secret for the IdP. See `TODO.md` and, for the IdP, `TODO.md` of `service-idp`.
 
 ## Why there is no Argo CD (decided 2026-12-02)
 
